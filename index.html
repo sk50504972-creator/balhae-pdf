@@ -7,6 +7,7 @@
 <title>발해 PDF 편집기</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1f3a5f">
+<meta name="color-scheme" content="light dark">
 <link rel="icon" type="image/png" href="icons/icon-32.png">
 <style>
 :root{--brand:#1f3a5f;--line:#d7dce3;--bg:#e6eaf0;--accent:#2f6fde}
@@ -177,74 +178,347 @@ dialog .btns{display:flex;justify-content:flex-end;gap:6px;margin-top:16px}
 #stVer:hover{color:var(--accent)}
 footer #hint{margin-left:12px}
 #q{width:170px}
+/* ===== 디자인 정리 2026-12-06 (색·간격·모서리·그림자 변수, 밝게/어둡게) ===== */
+:root{color-scheme:light;--brand:#1f3a5f;--brand-fill:#1f3a5f;--accent:#2f6fde;--accent-h:#255fc4;--bg:#e8ecf1;--surface:#fff;--surface-2:#f6f8fb;--surface-3:#edf1f6;--line:#d8dde5;--line-2:#e8ecf1;--text:#1d2433;--muted:#5b6679;--btn:#fff;--btn-line:#cdd5df;--btn-h:#eef3fb;--btn-a:#e1e9f6;--sel:#dbe7fb;--sel-line:#8fb2ee;--danger:#c0392b;--empty-bg:rgba(255,255,255,.62);--toast-bg:#1d2433;--toast-fg:#fff;--r-sm:6px;--r:8px;--r-lg:12px;--sh-1:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);--sh-2:0 8px 24px rgba(16,24,40,.14);--sh-3:0 16px 44px rgba(16,24,40,.22);--page-sh:0 1px 3px rgba(16,24,40,.12),0 4px 14px rgba(16,24,40,.10);--t:160ms ease}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--brand:#a9c4ea;--brand-fill:#2f5a91;--accent:#5b8fef;--accent-h:#4a7fe0;--bg:#12161c;--surface:#1b2029;--surface-2:#20262f;--surface-3:#272e3a;--line:#343c4a;--line-2:#2a313c;--text:#e3e7ee;--muted:#9ba6b8;--btn:#232a35;--btn-line:#3b4453;--btn-h:#2c3646;--btn-a:#333e50;--sel:#22344f;--sel-line:#4f74b5;--danger:#ff8a7a;--empty-bg:rgba(27,32,41,.72);--toast-bg:#e3e7ee;--toast-fg:#12161c;--sh-1:0 1px 2px rgba(0,0,0,.4);--sh-2:0 8px 24px rgba(0,0,0,.45);--sh-3:0 16px 44px rgba(0,0,0,.55);--page-sh:0 1px 3px rgba(0,0,0,.5),0 6px 18px rgba(0,0,0,.35);color-scheme:dark}}
+:root[data-theme=dark]{--brand:#a9c4ea;--brand-fill:#2f5a91;--accent:#5b8fef;--accent-h:#4a7fe0;--bg:#12161c;--surface:#1b2029;--surface-2:#20262f;--surface-3:#272e3a;--line:#343c4a;--line-2:#2a313c;--text:#e3e7ee;--muted:#9ba6b8;--btn:#232a35;--btn-line:#3b4453;--btn-h:#2c3646;--btn-a:#333e50;--sel:#22344f;--sel-line:#4f74b5;--danger:#ff8a7a;--empty-bg:rgba(27,32,41,.72);--toast-bg:#e3e7ee;--toast-fg:#12161c;--sh-1:0 1px 2px rgba(0,0,0,.4);--sh-2:0 8px 24px rgba(0,0,0,.45);--sh-3:0 16px 44px rgba(0,0,0,.55);--page-sh:0 1px 3px rgba(0,0,0,.5),0 6px 18px rgba(0,0,0,.35);color-scheme:dark}
+html,body{color:var(--text);background:var(--bg)}
+header{background:var(--surface);border-bottom-color:var(--line);box-shadow:var(--sh-1);position:relative;z-index:3}
+.row{gap:6px;padding:6px 12px}
+.row+.row{border-top-color:var(--line-2);background:var(--surface-2)}
+.brand{color:var(--brand);letter-spacing:-.2px;padding-right:6px}
+.grp{gap:4px;padding-right:10px;margin-right:4px;border-right-color:var(--line)}
+.lbl{color:var(--muted)}
+button{background:var(--btn);border-color:var(--btn-line);border-radius:var(--r-sm);min-height:30px;padding:5px 10px;transition:background-color var(--t),border-color var(--t),color var(--t),box-shadow var(--t)}
+button:hover{background:var(--btn-h);border-color:var(--sel-line)}
+button:active{background:var(--btn-a)}
+button:disabled,button:disabled:hover{opacity:.5;cursor:not-allowed;background:var(--btn);border-color:var(--btn-line)}
+button.on,button.on:hover{background:var(--brand-fill);border-color:var(--brand-fill);color:#fff}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{background:var(--accent-h);border-color:var(--accent-h)}
+button.primary:active{filter:brightness(.94)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible,[tabindex]:focus-visible,.dtab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#viewer:focus-visible{outline:none}
+input[type=number],input[type=text],input[type=search],select,#clipTa{background:var(--btn);color:var(--text);border-color:var(--btn-line);border-radius:var(--r-sm)}
+input[type=number],input[type=text],input[type=search],select{min-height:30px}
+input[type=color]{background:var(--btn);border-color:var(--btn-line)}
+a{color:var(--accent)}
+#hint{color:var(--muted)}
+#split{background:var(--surface-3);border-right-color:var(--line)}
+#split::after{background:var(--btn-line)}
+#split:hover,#split.drag{background:var(--sel)}
+#thumbs{background:var(--surface-2);border-right-color:var(--line)}
+#thumbs:focus{box-shadow:none}
+#thumbs:focus-visible{box-shadow:inset 0 0 0 2px var(--sel-line)}
+.thumb{border-radius:var(--r);transition:background-color var(--t),border-color var(--t)}
+.thumb:hover{background:var(--surface-3)}
+.thumb .tc,.sthumb .tc{box-shadow:0 1px 3px rgba(16,24,40,.22)}
+.thumb .tl,.sthumb .tl{color:var(--muted)}
+.thumb.sel,.thumb.sel:hover,.sthumb.sel{background:var(--sel);border-color:var(--sel-line)}
+.thumb .tb button{min-height:0;background:rgba(255,255,255,.96);color:#1d2433;border-color:#cdd5df}
+#viewer{background:var(--bg)}
+.page{background:#fff;box-shadow:var(--page-sh)}
+.page.cur{box-shadow:0 0 0 2px var(--sel-line),var(--page-sh)}
+.page .pno{color:var(--muted)}
+#empty{border-color:var(--btn-line);border-radius:16px;background:var(--empty-bg);color:var(--muted);padding:24px}
+#empty h2{color:var(--brand);font-size:21px;letter-spacing:-.3px}
+#empty>div:not(.small){color:var(--text)}
+#empty .small{color:var(--muted);line-height:1.9}
+#empty kbd{background:var(--btn);border-color:var(--btn-line);color:var(--text);box-shadow:0 1px 0 var(--btn-line)}
+body.dragover #viewer{box-shadow:inset 0 0 0 3px var(--accent)}
+#sp{background:var(--surface);border-left-color:var(--line)}
+#sp .sph{border-bottom-color:var(--line)}
+#spList .r{border-bottom-color:var(--line-2)}
+#spList .r:hover{background:var(--btn-h)}
+#spList mark{background:#ffe08a;color:#1d2433;border-radius:2px}
+footer{background:var(--surface);border-top-color:var(--line);color:var(--muted);align-items:center}
+#stDirty{color:var(--danger)!important;font-weight:600}
+#stVer{color:var(--muted)}
+#stVer:hover{color:var(--accent)}
+#bTheme{min-height:0;padding:0 8px;font-size:12px;line-height:20px;background:transparent;border-color:transparent;color:var(--muted)}
+#bTheme:hover{background:var(--btn-h);border-color:var(--line);color:var(--text)}
+#busy{background:rgba(15,23,35,.42)}
+#busy .box{background:var(--surface);color:var(--text);border-radius:var(--r-lg);box-shadow:var(--sh-3)}
+.spin{border-color:var(--line);border-top-color:var(--accent)}
+#toast{background:var(--toast-bg);color:var(--toast-fg);border-radius:var(--r);box-shadow:var(--sh-2);transition:opacity var(--t)}
+.menu{background:var(--surface);color:var(--text);border-color:var(--line);border-radius:var(--r);box-shadow:var(--sh-2)}
+.menu button{background:transparent;border:0}
+.menu button:hover{background:var(--btn-h)}
+.menu hr{border-top-color:var(--line-2)}
+dialog{background:var(--surface);color:var(--text);border-radius:var(--r-lg);box-shadow:var(--sh-3)}
+dialog::backdrop{background:rgba(15,23,35,.45)}
+dialog h3,#driveGate h3{color:var(--brand)}
+#dlgLink .sec{border-color:var(--line);background:var(--surface-2)}
+#dlgLink .small,#clipMsg{color:var(--muted)!important}
+#dlgLink .msg{color:var(--accent)}
+#docTabs{background:var(--surface-3);border-bottom-color:var(--line)}
+.dtab{background:var(--surface-2);border-color:var(--line);color:var(--muted);transition:background-color var(--t),color var(--t)}
+.dtab:hover{background:var(--surface);color:var(--text)}
+.dtab.on{background:var(--surface);color:var(--brand)}
+.dtab .n{color:var(--muted)}
+.dtab .x{min-height:0;color:var(--muted)}
+.dtab .x:hover{background:var(--surface-3);color:var(--danger)}
+.dtab.dropok{background:var(--sel)}
+#bNewTab{min-height:0}
+#side{background:var(--surface-2);border-left-color:var(--line)}
+#side .sh{background:var(--surface);border-bottom-color:var(--line)}
+#sideList .empty{color:var(--muted)}
+#shareBar,#defBar,#updBar,#driveGate .card{background:var(--surface);color:var(--text);box-shadow:var(--sh-2)}
+#shareBar,#defBar{border-color:var(--sel-line)}
+#updBar{border-color:var(--sel-line);border-left-color:var(--accent)}
+#driveGate{background:rgba(15,23,35,.45)}
+#driveGate .card{border-radius:var(--r-lg)}
+@media (max-width:760px){
+  button{min-height:40px;padding:7px 11px}
+  input[type=number],input[type=text],input[type=search],select{min-height:40px}
+  input[type=color]{width:40px;height:40px}
+  .dtab{min-height:38px}
+  .dtab .x{min-width:32px;min-height:32px}
+  #bNewTab{min-height:36px}
+  footer{gap:10px;padding:4px 10px}
+  footer>*{white-space:nowrap}
+  footer #bTheme{min-height:32px}
+  .thumb .tb button{min-height:0}
+  #empty{padding:14px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;scroll-behavior:auto!important}
+  .spin{animation-duration:2.4s}
+}
+
+/* ===== 2차 디자인 2026-12-06 ===== */
+:root{--bar1:#1f3a5f;--bar2:#264a78;--bar-text:#fff;--bar-dim:rgba(255,255,255,.78);--bar-btn:rgba(255,255,255,.07);--bar-btn-h:rgba(255,255,255,.16);--bar-line:rgba(255,255,255,.16);--accent-soft:#e6eefc;--seg:#eef2f7;--accent-btn:#2f6fde;--accent-btn-h:#255fc4;--accent-ink:#2457b8}
+:root[data-theme=dark]{--bar1:#14243b;--bar2:#1b3150;--accent-soft:#1d2b44;--seg:#20262f;--muted:#a3adbf;--accent-ink:#8db3f7}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bar1:#14243b;--bar2:#1b3150;--accent-soft:#1d2b44;--seg:#20262f;--muted:#a3adbf;--accent-ink:#8db3f7}}
+button.primary{background:var(--accent-btn);border-color:var(--accent-btn);color:#fff}
+button.primary:hover{background:var(--accent-btn-h);border-color:var(--accent-btn-h)}
+.ic{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+button.hi{display:inline-flex;align-items:center;gap:6px}
+[hidden],button.hi[hidden]{display:none!important}
+header{box-shadow:0 1px 0 var(--line),0 2px 8px rgba(16,24,40,.06);border-bottom:0}
+header .row{padding:6px 12px;gap:6px}
+.row.appbar{background:linear-gradient(180deg,var(--bar2),var(--bar1));background-color:var(--bar1);color:var(--bar-text);padding:7px 12px;border:0}
+.appbar .brand{display:inline-flex;align-items:center;gap:8px;color:#fff;font-size:15px;font-weight:700;margin-right:6px;letter-spacing:-.2px}
+.appbar .logo{width:24px;height:24px;fill:rgba(255,255,255,.14);stroke:#fff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.appbar .grp{border-right-color:var(--bar-line);gap:3px;padding-right:6px;margin-right:2px}
+.appbar button{padding:5px 8px;gap:5px}
+.appbar button{background:var(--bar-btn);border-color:transparent;color:var(--bar-text)}
+.appbar button:hover{background:var(--bar-btn-h);border-color:var(--bar-line)}
+.appbar button:active{background:rgba(255,255,255,.22)}
+.appbar button.primary{background:var(--accent-btn);border-color:#5b8fef;color:#fff;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.appbar button.primary:hover{background:var(--accent-btn-h);border-color:#8db3f7}
+.appbar button:focus-visible,.appbar input:focus-visible{outline-color:#9cc0ff}
+.appbar .search{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.1);border:1px solid var(--bar-line);border-radius:var(--r);padding:0 8px;color:var(--bar-dim);transition:background-color var(--t),border-color var(--t)}
+.appbar .search:focus-within{background:#fff;color:#5b6679;border-color:#fff}
+.appbar .search{flex:0 1 auto}
+.appbar #q{background:transparent;border:0;color:#fff;min-height:30px;width:150px;padding:4px 2px;outline:none}
+.appbar #q::placeholder{color:rgba(255,255,255,.75)}
+.appbar .search:focus-within #q{color:#1d2433}
+.appbar .search:focus-within #q::placeholder{color:#6b7689}
+.row.toolbar{background:var(--surface);border-top:1px solid var(--line-2)}
+.row.appbar+.row.toolbar{border-top:0}
+.toolbar .grp{gap:2px;padding-right:8px;margin-right:4px;border-right:1px solid var(--line)}
+.toolbar .grp:last-child{border-right:0}
+.toolbar button{background:transparent;border-color:transparent;color:var(--text);padding:5px 8px}
+.toolbar button .ic{color:var(--muted)}
+.toolbar button:hover{background:var(--surface-3);border-color:transparent}
+.toolbar button:hover .ic{color:var(--accent)}
+.toolbar button:active{background:var(--btn-a)}
+button{transition:background-color var(--t),border-color var(--t),color var(--t),box-shadow var(--t),transform 120ms ease}
+button:active{transform:scale(.97)}
+.seg{background:var(--seg);border:1px solid var(--line);border-radius:10px;padding:2px!important;gap:2px!important;margin-right:8px!important}
+.toolbar .seg{border-right:1px solid var(--line)}
+.seg button{border-radius:7px}
+.seg button.on,.seg button.on:hover{background:var(--brand-fill);border-color:var(--brand-fill);color:#fff;box-shadow:0 1px 3px rgba(16,24,40,.25)}
+.seg button.on .ic{color:#fff}
+.view{gap:6px!important}
+.zoom{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);overflow:hidden}
+.zoom button{border-radius:0;min-width:32px;font-weight:700;color:var(--text)}
+.zoom #zoomVal{font-variant-numeric:tabular-nums;font-weight:600;color:var(--text);padding:0 2px;border-left:1px solid var(--line-2);border-right:1px solid var(--line-2);line-height:30px}
+.pgnav{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:var(--r);padding:0 8px 0 2px;background:var(--surface)}
+.pgnav #pageNo{border:0;background:transparent;width:44px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.pgnav #pageTotal{margin:0;color:var(--muted);font-variant-numeric:tabular-nums}
+.attrs .lbl{font-size:12px;margin:0 2px 0 6px}
+.attrs input[type=number]{width:58px}
+.attrs input[type=color]{width:28px;height:28px;padding:2px;border-radius:50%;overflow:hidden}
+.attrs input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+.attrs input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
+/* 문서 탭 */
+#docTabs{background:var(--surface-3);padding:6px 10px 0;gap:4px;border-bottom:1px solid var(--line)}
+.dtab{background:transparent;border:1px solid transparent;border-bottom:0;color:var(--muted);border-radius:9px 9px 0 0;padding:6px 6px 7px 12px;margin-bottom:-1px;position:relative}
+.dtab:hover{background:rgba(127,140,160,.12);color:var(--text)}
+.dtab.on{background:var(--surface-2);border-color:var(--line);color:var(--brand);box-shadow:inset 0 2px 0 var(--accent)}
+.dtab .n{font-size:11px;font-weight:600;background:var(--surface-3);border:1px solid var(--line);color:var(--muted);border-radius:9px;padding:0 6px;line-height:16px}
+.dtab .n:empty{display:none}
+.dtab.on .n{background:var(--accent-soft);border-color:transparent;color:var(--accent-ink)}
+.dtab .x{opacity:.45;border-radius:5px;width:20px;height:20px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.dtab:hover .x,.dtab.on .x{opacity:1}
+.dtab .x:hover{background:rgba(192,57,43,.14);color:var(--danger)}
+#bNewTab{background:transparent;border-color:transparent;color:var(--muted);font-weight:700}
+#bNewTab:hover{background:rgba(127,140,160,.14);color:var(--accent)}
+/* 미리보기 */
+#thumbs{background:var(--surface-2)}
+.thumb{border-width:2px}
+.thumb .tc{transition:transform var(--t),box-shadow var(--t)}
+.thumb:hover{background:transparent}
+.thumb:hover .tc{transform:translateY(-2px);box-shadow:0 6px 14px rgba(16,24,40,.18)}
+.thumb .tl{display:block;width:fit-content;min-width:22px;margin:5px auto 0;padding:0 7px;border-radius:9px;line-height:18px;font-variant-numeric:tabular-nums}
+.thumb.cur .tl{color:var(--accent-ink);font-weight:700}
+.thumb.sel,.thumb.sel:hover{background:var(--sel);border-color:var(--accent)}
+.thumb.sel .tl{background:var(--accent-btn);color:#fff;font-weight:700}
+.dropline{width:4px;background:var(--accent);box-shadow:0 0 0 3px rgba(47,111,222,.22),0 0 12px rgba(47,111,222,.55)}
+.dropline::before,.dropline::after{content:'';position:absolute;left:-3px;width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.dropline::before{top:-6px}.dropline::after{bottom:-6px}
+.dtab.dropok{outline:2px solid var(--accent);background:var(--accent-soft)}
+/* 쪽·미리보기 캔버스 페이드인은 실측 결과 확대 반응을 약 200ms 늦춰 넣지 않음(canvas마다 합성 레이어 생성) */
+/* 빈 화면 */
+#empty{justify-content:flex-start;inset:24px;border:2px dashed var(--btn-line);border-radius:18px;background:var(--empty-bg);overflow:auto;padding:24px;transition:border-color var(--t),background-color var(--t)}
+#empty .em-in{max-width:780px;margin:auto;display:flex;flex-direction:column;align-items:center}
+#empty .em-ic{width:84px;height:84px;border-radius:22px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;margin-bottom:14px;animation:bh-float 6s ease-in-out infinite}
+#empty .big{width:46px;height:46px;fill:none;stroke:var(--accent);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+@keyframes bh-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+#empty h2{font-size:22px;margin:0 0 6px}
+#empty .em-sub{color:var(--text);font-size:13px;line-height:1.7}
+#bEmptyOpen{margin:16px 0 18px;font-size:15px;font-weight:600;padding:9px 22px;min-height:42px;border-radius:10px;box-shadow:0 4px 12px rgba(47,111,222,.3)}
+#bEmptyOpen .ic{width:19px;height:19px}
+#bEmptyOpen.hi{gap:8px;font-size:15px}
+#empty .em-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;margin:0;text-align:left;line-height:1.7}
+#empty .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;color:var(--muted);font-size:12px;box-shadow:var(--sh-1)}
+#empty .card b{display:block;color:var(--text);font-size:13px;margin-bottom:3px}
+#empty .em-note{margin-top:14px;font-size:12px;color:var(--muted)}
+body.dragover #empty{border-color:var(--accent);background:var(--accent-soft)}
+body.dragover #empty .em-ic{transform:scale(1.06)}
+/* 상태줄: 왼쪽 문서 정보 · 가운데 도움말 · 오른쪽 버전·화면 */
+footer{gap:14px;padding:5px 12px;min-height:30px}
+footer #hint{order:5;flex:1;min-width:0;margin:0 8px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+footer #stVer{order:6;margin-left:0;text-decoration:none;white-space:nowrap}
+footer #stVer:hover{text-decoration:underline}
+footer #bTheme{order:7;display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:12px;padding:0 9px;color:var(--text)}
+#bTheme .ic{width:14px;height:14px}
+/* 메뉴·대화창·알림 */
+@keyframes bh-pop{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes bh-pop-c{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+.menu:not([hidden]){animation:bh-pop .16s ease-out}
+dialog[open]{animation:bh-pop-c .18s ease-out}
+.menu{padding:6px;border-radius:10px}
+.menu button{border-radius:6px;padding:7px 10px}
+dialog{padding:22px 24px;border:1px solid var(--line)}
+dialog h3{font-size:17px;margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--line-2)}
+dialog .btns{gap:8px;margin-top:18px}
+#dlgLink .sec{border-radius:12px}
+#toast{transform:translate(-50%,12px);transition:opacity .2s ease,transform .2s ease;padding:10px 18px;font-weight:500}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#updBar,#defBar,#shareBar{border-radius:12px;border:1px solid var(--line);animation:bh-pop .2s ease-out}
+#updBar{border-left:4px solid var(--accent)}
+#defBar,#shareBar{border-top:3px solid var(--accent)}
+#driveGate .card{border:1px solid var(--line);animation:bh-pop-c .2s ease-out}
+#busy .box{border:1px solid var(--line)}
+/* 좁은 데스크톱 */
+@media (max-width:1200px){.appbar #q{width:130px}}
+/* 휴대폰 */
+@media (max-width:760px){
+  header .row{flex-wrap:nowrap;overflow-x:auto;padding:5px 6px;gap:4px}
+  .row.appbar{padding:6px}
+  .appbar .brand{font-size:14px;margin-right:4px;gap:6px}
+  .appbar .logo{width:22px;height:22px}
+  button.hi{font-size:0;gap:0;min-width:40px;justify-content:center;padding:0 10px}
+  button.hi .ic{width:19px;height:19px}
+  .appbar #bSave{font-size:13px;gap:5px}
+  .toolbar .grp,.appbar .grp{padding-right:4px;margin-right:2px}
+  .zoom button{min-width:40px}
+  .appbar #q{width:130px;min-height:38px}
+  #docTabs{padding:4px 6px 0}
+  #thumbs{width:84px!important;overflow-x:hidden;padding:6px 2px}
+  .thumb{width:70px;padding:3px}
+  .thumb .tc{width:60px}
+  #empty{inset:10px;padding:16px 12px}
+  #empty .em-grid{grid-template-columns:1fr}
+  #empty h2{font-size:18px}
+  #empty .em-ic{width:64px;height:64px;border-radius:18px}
+  #empty .big{width:36px;height:36px}
+  footer #bTheme{font-size:0;gap:0;width:34px;justify-content:center;padding:0}
+  #bTheme .ic{width:17px;height:17px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .spin{animation:sp 2.4s linear infinite!important}
+  button:active{transform:none}
+}
+
+/* 탭 줄: 활성 탭 -1px 겹침 때문에 세로 스크롤바가 생기지 않게 */
+#docTabs{overflow-y:hidden}
 </style>
+<script>try{var bt=localStorage.getItem('balhae-pdf-theme');if(bt==='light'||bt==='dark')document.documentElement.setAttribute('data-theme',bt)}catch(e){}</script>
 </head>
 <body>
 <header>
-  <div class="row">
-    <span class="brand">발해 PDF 편집기</span>
+  <div class="row appbar">
+    <span class="brand"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H6.5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8.5z"/><path d="M14 3v5.5h5.5M8.5 13h7M8.5 16.5h5"/></svg><span class="bt">발해 PDF 편집기</span></span>
     <div class="grp">
-      <button id="bOpen" title="새로 열기 (Ctrl+O)">열기</button>
-      <button id="bClose" title="지금 열려 있는 문서 닫기">닫기</button>
-      <button id="bAdd" title="현재 쪽 뒤에 PDF·사진을 끼워 넣기 (합치기)">파일 추가·합치기</button>
-      <button id="bSave" class="primary" title="지금 작업 중인 파일에 저장 (Ctrl+S)">저장</button>
-      <button id="bSaveAs" title="다른 이름(새 파일)으로 저장 (Ctrl+Shift+S)">다른 이름으로 저장</button>
-      <button id="bSaveSel" title="왼쪽에서 선택한 쪽만 새 PDF로 저장">선택 쪽만 저장</button>
-      <button id="bPrint" title="인쇄용으로 열기">인쇄</button>
-      <button id="bShare" hidden title="카카오톡·메일·드라이브 등으로 보내기">공유</button>
-      <button id="bDriveSave" hidden title="원본이 있던 구글 드라이브 폴더에 _수정N 새 파일로 저장 (원본은 그대로)">드라이브에 새 파일로</button>
+      <button id="bOpen" title="새로 열기 (Ctrl+O)" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>열기</button>
+      <button id="bClose" title="지금 열려 있는 문서 닫기" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9.5 12.5l5 5M14.5 12.5l-5 5"/></svg>닫기</button>
+      <button id="bAdd" title="현재 쪽 뒤에 PDF·사진을 끼워 넣기 (합치기)" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15h6"/></svg>파일 추가·합치기</button>
+      <button id="bSave" class="primary hi" title="지금 작업 중인 파일에 저장 (Ctrl+S)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7.5 3v5h8V3M7 21v-7h10v7"/></svg>저장</button>
+      <button id="bSaveAs" title="다른 이름(새 파일)으로 저장 (Ctrl+Shift+S)" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l3 3v4"/><path d="M7.5 3v5h8V3"/><path d="M18.5 13.5l2 2L15 21h-2v-2z"/></svg>다른 이름으로 저장</button>
+      <button id="bSaveSel" title="왼쪽에서 선택한 쪽만 새 PDF로 저장" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>선택 쪽만 저장</button>
+      <button id="bPrint" title="인쇄용으로 열기" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>인쇄</button>
+      <button id="bShare" hidden title="카카오톡·메일·드라이브 등으로 보내기" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.3 13.3l7.4 4.3M15.7 6.4l-7.4 4.3"/></svg>공유</button>
+      <button id="bDriveSave" hidden title="원본이 있던 구글 드라이브 폴더에 _수정N 새 파일로 저장 (원본은 그대로)" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 18a4.5 4.5 0 1 1 1-8.9A6 6 0 0 1 19 10.5a3.8 3.8 0 0 1-.5 7.5z"/><path d="M12 12v6M9.5 14.5L12 12l2.5 2.5"/></svg>드라이브에 새 파일로</button>
     </div>
     <div class="grp">
-      <button id="bUndo" title="실행 취소 (Ctrl+Z)">↶ 취소</button>
-      <button id="bRedo" title="다시 실행 (Ctrl+Y)">↷ 다시</button>
-    </div>
-    <div class="grp">
-      <button id="bBlank" title="현재 쪽 뒤에 빈 A4 쪽 넣기">빈 쪽</button>
-      <button id="bDup" title="선택 쪽 복제">복제</button>
-      <button id="bRotL" title="왼쪽으로 90도">⟲ 회전</button>
-      <button id="bRotR" title="오른쪽으로 90도">⟳ 회전</button>
-      <button id="bDel" title="선택 쪽 삭제 (왼쪽 목록에서 Delete)">쪽 삭제</button>
-      <button id="bPno" title="쪽 번호 넣기 (편철용)">쪽번호</button>
-      <button id="bSend" title="선택한 쪽을 다른 문서(탭)로 옮기거나 복사">다른 문서로 ▾</button>
-      <button id="bSide" title="다른 문서의 쪽 목록을 오른쪽에 띄워 서로 끌어다 옮기기">나란히 보기</button>
+      <button id="bUndo" title="실행 취소 (Ctrl+Z)" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>취소</button>
+      <button id="bRedo" title="다시 실행 (Ctrl+Y)" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>다시</button>
     </div>
     <div class="spacer"></div>
-    <div class="grp">
-      <button id="bZoomOut" title="축소">－</button>
-      <span id="zoomVal" style="min-width:44px;text-align:center">100%</span>
-      <button id="bZoomIn" title="확대">＋</button>
-      <button id="bFitW" title="쪽의 가로폭을 화면 폭에 맞춤 (Ctrl+1)">가로 맞춤</button>
-      <button id="bFitH" title="한 쪽씩 보기: 쪽 전체가 화면에 맞게, 마우스 휠·PageUp/Down으로 쪽 넘김 (Ctrl+2)">세로 맞춤</button>
-      <input id="pageNo" type="text" value="0"><span id="pageTotal" class="lbl">/ 0</span>
+    <button id="bInstall" class="primary hi" hidden title="이 편집기를 PC 앱으로 설치 (탐색기 연결 프로그램·기본 앱 지정 가능)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M4.5 20.5h15"/></svg>PC 앱 설치</button>
+    <button id="bLink" title="구글 드라이브·윈도우 탐색기에서 바로 열기 설정" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>연결 설정</button>
+    <label class="search" title="문서 내 글자 검색 (Ctrl+F)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/></svg><input id="q" type="search" placeholder="문서 내 글자 검색 (Ctrl+F)"></label>
+  </div>
+  <div class="row toolbar">
+    <div class="grp" role="group" aria-label="쪽 편집">
+      <button id="bBlank" title="현재 쪽 뒤에 빈 A4 쪽 넣기" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>빈 쪽</button>
+      <button id="bDup" title="선택 쪽 복제" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>복제</button>
+      <button id="bRotL" title="왼쪽으로 90도" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/></svg>회전</button>
+      <button id="bRotR" title="오른쪽으로 90도" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1l2.6 2.6"/><path d="M20.5 3.5v5h-5"/></svg>회전</button>
+      <button id="bDel" title="선택 쪽 삭제 (왼쪽 목록에서 Delete)" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 6h17M9 6V4h6v2M6 6l1 14h10l1-14M10 10.5v6M14 10.5v6"/></svg>쪽 삭제</button>
+      <button id="bPno" title="쪽 번호 넣기 (편철용)" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 9h15M4 15h15M10.5 3.5L8.5 20.5M15.5 3.5l-2 17"/></svg>쪽번호</button>
+      <button id="bSend" title="선택한 쪽을 다른 문서(탭)로 옮기거나 복사" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="11" height="16" rx="2"/><path d="M11 12h10M18 9l3 3-3 3"/></svg>다른 문서로 ▾</button>
+      <button id="bSide" title="다른 문서의 쪽 목록을 오른쪽에 띄워 서로 끌어다 옮기기" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>나란히 보기</button>
+    </div>
+    <div class="grp" role="group" aria-label="글자 복사">
+      <button id="bCopyTxt" title="드래그(휴대폰은 길게 누르기)로 고른 PDF 글자나 클릭해서 고른 글자 상자를 복사 (Ctrl+C)" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="12.5" height="12.5" rx="2"/><path d="M16 8V5.5a2 2 0 0 0-2-2H5.5a2 2 0 0 0-2 2V14a2 2 0 0 0 2 2H8"/></svg>글자 복사</button>
+      <button id="bPasteTxt" title="복사한 글자 붙여넣기: 글자 편집 중이면 커서 위치에, 아니면 현재 쪽에 새 글자 상자로 (Ctrl+V)" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.8h6V4M9 11h6M9 15h4"/></svg>글자 붙여넣기</button>
+    </div>
+    <div class="spacer"></div>
+    <div class="grp view" role="group" aria-label="보기·확대">
+      <button id="bFitW" title="쪽의 가로폭을 화면 폭에 맞춤 (Ctrl+1)" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg>가로 맞춤</button>
+      <button id="bFitH" title="한 쪽씩 보기: 쪽 전체가 화면에 맞게, 마우스 휠·PageUp/Down으로 쪽 넘김 (Ctrl+2)" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/></svg>세로 맞춤</button>
+      <div class="zoom"><button id="bZoomOut" title="축소">－</button><span id="zoomVal" style="min-width:44px;text-align:center">100%</span><button id="bZoomIn" title="확대">＋</button></div>
+      <div class="pgnav" title="쪽 번호를 넣고 Enter"><input id="pageNo" type="text" value="0"><span id="pageTotal" class="lbl">/ 0</span></div>
     </div>
   </div>
-  <div class="row">
-    <div class="grp" id="tools">
-      <button data-tool="select" class="on" title="개체 선택·이동, PDF 글자는 드래그로 골라 복사(Ctrl+C), 더블클릭하면 바로 고치기 (Esc)">선택</button>
-      <button data-tool="text" title="클릭한 곳에 글자 입력">텍스트 추가</button>
-      <button data-tool="edittext" title="PDF 글자를 클릭(한 줄)하거나 드래그(여러 줄)해서 바로 고치기. Enter 확정, Shift+Enter 줄바꿈, Esc 취소. 글자를 고른 뒤 누르면 고른 줄을 바로 고칩니다">텍스트 수정</button>
-      <button data-tool="whiteout" title="드래그한 부분을 흰색으로 지우기">화이트아웃</button>
-      <button data-tool="mask" title="개인정보 가리기 (저장 때 완전 삭제 가능)">마스킹</button>
-      <button data-tool="highlight" title="형광펜">형광펜</button>
-      <button data-tool="box" title="네모 테두리">네모</button>
-      <button id="bSign" title="도장·서명 이미지 넣기">도장·서명 ▾</button>
-      <button id="bStamp" title="원본대조필·사본·날짜 스탬프">스탬프 ▾</button>
+  <div class="row toolbar">
+    <div class="grp seg" id="tools" role="group" aria-label="편집 도구">
+      <button data-tool="select" class="on hi" title="개체 선택·이동, PDF 글자는 드래그로 골라 복사(Ctrl+C), 더블클릭하면 바로 고치기 (Esc)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3.5l12.5 7.2-5.6 1.6-2.4 5.6z"/><path d="M13 12.5l4.5 6"/></svg>선택</button>
+      <button data-tool="text" title="클릭한 곳에 글자 입력" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 5.5h14M12 5.5V19M9 19h6"/></svg>텍스트 추가</button>
+      <button data-tool="edittext" title="PDF 글자를 클릭(한 줄)하거나 드래그(여러 줄)해서 바로 고치기. Enter 확정, Shift+Enter 줄바꿈, Esc 취소. 글자를 고른 뒤 누르면 고른 줄을 바로 고칩니다" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5.5h11M9.5 5.5v12M7 17.5h5"/><path d="M14.5 20l5.8-5.8-2-2-5.8 5.8V20z"/></svg>텍스트 수정</button>
+      <button data-tool="whiteout" title="드래그한 부분을 흰색으로 지우기" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19.5 20H9l-4.6-4.6a2 2 0 0 1 0-2.8l7.7-7.7a2 2 0 0 1 2.8 0l4.8 4.8a2 2 0 0 1 0 2.8L13 19.2"/><path d="M7.5 11l6 6"/></svg>화이트아웃</button>
+      <button data-tool="mask" title="개인정보 가리기 (저장 때 완전 삭제 가능)" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="6" y="9.5" width="12" height="5" rx="1" fill="currentColor" stroke="none"/></svg>마스킹</button>
+      <button data-tool="highlight" title="형광펜" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 11.5l-5 5V20h3.5l5-5"/><path d="M14 6.5l3.5 3.5-5.5 5.5L8.5 12z"/><path d="M14 6.5L16.5 4 20 7.5 17.5 10"/></svg>형광펜</button>
+      <button data-tool="box" title="네모 테두리" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="14" rx="1.5"/></svg>네모</button>
     </div>
     <div class="grp">
+      <button id="bSign" title="도장·서명 이미지 넣기" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 20.5c2.5-.6 4.5-2.4 5.5-5"/><path d="M14 4.5l5.5 5.5-8.5 8.5-4 1 1-4z"/></svg>도장·서명 ▾</button>
+      <button id="bStamp" title="원본대조필·사본·날짜 스탬프" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 3.5h5v5.5l3.5 4H6l3.5-4z"/><path d="M4.5 16h15v4h-15z"/></svg>스탬프 ▾</button>
+    </div>
+    <div class="grp attrs" role="group" aria-label="글자 속성">
       <span class="lbl">글자 크기</span><input id="fSize" type="number" min="4" max="96" step="0.5" value="11" style="width:58px">
       <span class="lbl">글자색</span><input id="fColor" type="color" value="#000000">
       <span class="lbl">선색</span><input id="sColor" type="color" value="#e53935">
-      <button id="bDelObj" title="선택한 개체 삭제 (Delete)">개체 삭제</button>
+      <button id="bDelObj" title="선택한 개체 삭제 (Delete)" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3 2.5"/><path d="M9.5 9.5l5 5M14.5 9.5l-5 5"/></svg>개체 삭제</button>
     </div>
-    <div class="grp">
-      <button id="bCopyTxt" title="드래그(휴대폰은 길게 누르기)로 고른 PDF 글자나 클릭해서 고른 글자 상자를 복사 (Ctrl+C)">글자 복사</button>
-      <button id="bPasteTxt" title="복사한 글자 붙여넣기: 글자 편집 중이면 커서 위치에, 아니면 현재 쪽에 새 글자 상자로 (Ctrl+V)">글자 붙여넣기</button>
-    </div>
-    <div class="spacer"></div>
-    <button id="bInstall" class="primary" hidden title="이 편집기를 PC 앱으로 설치 (탐색기 연결 프로그램·기본 앱 지정 가능)">PC 앱 설치</button>
-    <button id="bLink" title="구글 드라이브·윈도우 탐색기에서 바로 열기 설정">연결 설정</button>
-    <input id="q" type="search" placeholder="문서 내 글자 검색 (Ctrl+F)">
   </div>
+
 </header>
 <nav id="docTabs"></nav>
 <main>
@@ -253,15 +527,19 @@ footer #hint{margin-left:12px}
   <section id="viewer" tabindex="-1">
     <div id="pages"></div>
     <div id="empty">
+      <div class="em-in">
+      <div class="em-ic"><svg class="big" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H6.5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8.5z"/><path d="M14 3v5.5h5.5M8.5 13h7M8.5 16.5h5"/></svg></div>
       <h2>PDF·사진 파일을 여기로 끌어 놓으세요</h2>
-      <div>또는 위의 <b>열기</b> 버튼을 누르세요. 여러 파일을 한꺼번에 놓으면 순서대로 <b>하나로 합쳐집니다</b>.<br>
+      <div class="em-sub">또는 위의 <b>열기</b> 버튼을 누르세요. 여러 파일을 한꺼번에 놓으면 순서대로 <b>하나로 합쳐집니다</b>.<br>
       사진(JPG·PNG)은 A4 쪽으로 바뀌어 들어갑니다.</div>
-      <div class="small">
-        여러 파일을 [열기]로 고르면 각각 탭으로 열립니다 · 쪽을 다른 탭으로 끌어 놓으면 이동(Ctrl 누르고 놓으면 복사) · [나란히 보기]로 두 문서를 같이 보며 옮기기<br>
-        왼쪽 목록: 끌어서 순서 변경 · <kbd>Ctrl</kbd>/<kbd>Shift</kbd>+클릭 여러 쪽 선택 · <kbd>Delete</kbd> 쪽 삭제<br>
-        <kbd>Ctrl+S</kbd> 저장 · <kbd>Ctrl+Z</kbd> 취소 · <kbd>Ctrl+F</kbd> 검색 · <kbd>Ctrl</kbd>+휠 확대/축소 · 텍스트는 더블클릭으로 다시 고치기<br>
-        PDF 글자는 드래그로 골라 <kbd>Ctrl+C</kbd> 복사 · 글자를 더블클릭하면 바로 고치기 (<kbd>Enter</kbd> 확정 · <kbd>Esc</kbd> 취소)<br>
-        파일은 이 PC 안에서만 처리되며 인터넷으로 보내지 않습니다.
+      <button id="bEmptyOpen" type="button" class="primary hi" title="열기 (Ctrl+O)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>PDF 열기</button>
+      <div class="small em-grid">
+        <div class="card"><b>탭·합치기</b>여러 파일을 [열기]로 고르면 각각 탭으로 열립니다 · 쪽을 다른 탭으로 끌어 놓으면 이동(Ctrl 누르고 놓으면 복사) · [나란히 보기]로 두 문서를 같이 보며 옮기기</div>
+        <div class="card"><b>쪽 정리</b>왼쪽 목록: 끌어서 순서 변경 · <kbd>Ctrl</kbd>/<kbd>Shift</kbd>+클릭 여러 쪽 선택 · <kbd>Delete</kbd> 쪽 삭제</div>
+        <div class="card"><b>단축키</b><kbd>Ctrl+S</kbd> 저장 · <kbd>Ctrl+Z</kbd> 취소 · <kbd>Ctrl+F</kbd> 검색 · <kbd>Ctrl</kbd>+휠 확대/축소 · 텍스트는 더블클릭으로 다시 고치기</div>
+        <div class="card"><b>PDF 글자</b>드래그로 골라 <kbd>Ctrl+C</kbd> 복사 · 글자를 더블클릭하면 바로 고치기 (<kbd>Enter</kbd> 확정 · <kbd>Esc</kbd> 취소)</div>
+      </div>
+      <div class="em-note">파일은 이 PC 안에서만 처리되며 인터넷으로 보내지 않습니다.</div>
       </div>
     </div>
   </section>
@@ -278,7 +556,7 @@ footer #hint{margin-left:12px}
     <div id="spList"></div>
   </aside>
 </main>
-<footer><span id="stPages">문서 없음</span><span id="stSel"></span><span id="stFiles"></span><span id="stDirty" style="color:#c0392b"></span><span id="stVer" title="누르면 업데이트 확인"></span><span id="hint"></span></footer>
+<footer><span id="stPages">문서 없음</span><span id="stSel"></span><span id="stFiles"></span><span id="stDirty" style="color:#c0392b"></span><span id="stVer" title="누르면 업데이트 확인"></span><button id="bTheme" type="button" title="화면 밝기: 자동(컴퓨터 설정)·밝게·어둡게 차례로 바꾸기. PDF 쪽은 항상 흰 종이로 보입니다">화면: 자동</button><span id="hint"></span></footer>
 
 <input id="fOpen" type="file" multiple accept=".pdf,application/pdf,image/*" hidden>
 <input id="fAdd" type="file" multiple accept=".pdf,application/pdf,image/*" hidden>
@@ -633,23 +911,27 @@ async function newBlankSource(size) {
 const mainCache = new Map(), thumbCache = new Map();
 function lruSet(m, k, v, max) { m.delete(k); m.set(k, v); while (m.size > max) m.delete(m.keys().next().value); }
 let running = 0; const queue = [];
-function queueRender(p, scale, prio) {
-  return new Promise(res => { const job = { p, scale, res }; prio ? queue.unshift(job) : queue.push(job); pump(); });
+function queueRender(p, scale, prio, stale) {
+  return new Promise(res => { const job = { p, scale, res, stale }; prio ? queue.unshift(job) : queue.push(job); pump(); });
 }
 function pump() {
   while (running < 3 && queue.length) {
-    const job = queue.shift(); running++;
-    renderCanvas(job.p, job.scale).then(job.res, e => { console.error(e); job.res(null); }).finally(() => { running--; pump(); });
+    const job = queue.shift();
+    if (job.stale && job.stale()) { job.res(null); continue; }
+    running++;
+    renderCanvas(job.p, job.scale, job.stale).then(job.res, e => { if (!e || e.name !== 'RenderingCancelledException') console.error(e); job.res(null); }).finally(() => { running--; pump(); });
   }
 }
-async function renderCanvas(p, scale) {
+async function renderCanvas(p, scale, stale) {
   const src = S.sources.get(p.src);
   const pg = await src.pdf.getPage(p.idx + 1);
   const vp = pg.getViewport({ scale, rotation: rotT(p) });
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.floor(vp.width)); c.height = Math.max(1, Math.floor(vp.height));
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-  await pg.render({ canvasContext: g, viewport: vp, annotationMode: pdfjsLib.AnnotationMode.ENABLE }).promise;
+  const task = pg.render({ canvasContext: g, viewport: vp, annotationMode: pdfjsLib.AnnotationMode.ENABLE });
+  const iv = stale ? setInterval(() => { if (stale()) task.cancel(); }, 50) : 0;
+  try { await task.promise; } finally { clearInterval(iv); }
   return c;
 }
 function cloneCanvas(c) { const d = document.createElement('canvas'); d.width = c.width; d.height = c.height; d.getContext('2d').drawImage(c, 0, 0); return d; }
@@ -658,7 +940,7 @@ async function drawInto(host, p, scale, cache, max, prio) {
   if (host.dataset.key === key) return;
   host.dataset.key = key;
   let c = cache.get(key);
-  if (!c) { c = await queueRender(p, scale, prio); if (!c) return; lruSet(cache, key, c, max); }
+  if (!c) { c = await queueRender(p, scale, prio, () => host.dataset.key !== key || !host.isConnected || host._off); if (!c) { if (host.dataset.key === key) delete host.dataset.key; return; } lruSet(cache, key, c, max); }
   else lruSet(cache, key, c, max);
   if (host.dataset.key !== key || !host.isConnected) return;
   if (c.parentNode && c.parentNode !== host) c = cloneCanvas(c);
@@ -670,9 +952,10 @@ function renderPages() {
   const host = $('#pages'); host.innerHTML = '';
   if (io) io.disconnect();
   io = new IntersectionObserver(es => {
+    for (const e of es) { const ch = e.target.querySelector('.ch'); ch._off = !e.isIntersecting; if (ch._off) { if (ch.firstChild) ch.replaceChildren(); delete ch.dataset.key; } }
     for (const e of es) if (e.isIntersecting) {
       const p = pageById(e.target.dataset.id);
-      if (p) { drawInto(e.target.querySelector('.ch'), p, S.zoom * (window.devicePixelRatio || 1), mainCache, 24, true); buildTextLayer(e.target, p); }
+      if (p) { drawInto(e.target.querySelector('.ch'), p, S.zoom * (window.devicePixelRatio || 1), mainCache, 8, true); buildTextLayer(e.target, p); }
     }
   }, { root: $('#viewer'), rootMargin: '800px 0px' });
   const frag = document.createDocumentFragment();
@@ -691,6 +974,7 @@ function renderThumbs() {
   const host = $('#thumbs'); host.innerHTML = '';
   if (tio) tio.disconnect();
   tio = new IntersectionObserver(es => {
+    for (const e of es) e.target.querySelector('.tc')._off = !e.isIntersecting;
     for (const e of es) if (e.isIntersecting) {
       const p = pageById(e.target.dataset.id);
       if (p) drawInto(e.target.querySelector('.tc'), p, thumbImgW() / dims(p).w * (window.devicePixelRatio || 1), thumbCache, 600, false);
@@ -2341,7 +2625,7 @@ if ('launchQueue' in window) {
 if (!EMBED && !ANDROID && location.protocol === 'https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn(e));
 
 // ---------- 업데이트 ----------
-const APP_VERSION = '2026.11.13-1040';
+const APP_VERSION = '2026.12.06-1806';
 $('#stVer').textContent = 'v' + APP_VERSION + ' · 업데이트 확인';
 $('#verNow').textContent = 'v' + APP_VERSION;
 let lastUpdCheck = 0, updDismissed = '';
@@ -2769,6 +3053,18 @@ $('#bSide').onclick = () => {
 DOCS.push({ id: nid('d'), st: null }); ACTIVE = DOCS[0].id; renderTabs();
 
 setTool('select'); updateStatus();
+// ---------- 화면 밝기(자동·밝게·어둡게), PDF 쪽은 항상 흰 종이 ----------
+(() => {
+  const ICON = {"auto":"<path d=\"M12 3a9 9 0 1 0 0 18z\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"12\" cy=\"12\" r=\"9\"/>","light":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4\"/>","dark":"<path d=\"M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z\"/>"};
+  const K = 'balhae-pdf-theme', b = $('#bTheme'), L = { auto: '화면: 자동', light: '화면: 밝게', dark: '화면: 어둡게' };
+  let m = 'auto'; try { m = localStorage.getItem(K) || 'auto'; } catch {}
+  if (!L[m]) m = 'auto';
+  const apply = () => { if (m === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', m); b.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + ICON[m] + '</svg>'; b.append(L[m]); };
+  b.onclick = () => { m = m === 'auto' ? 'light' : m === 'light' ? 'dark' : 'auto'; try { if (m === 'auto') localStorage.removeItem(K); else localStorage.setItem(K, m); } catch {} apply(); toast(L[m] + (m === 'auto' ? ' (컴퓨터 설정을 따름)' : '')); };
+  apply();
+})();
+// 빈 화면의 [PDF 열기]는 기존 [열기] 버튼과 같은 동작
+$('#bEmptyOpen').onclick = () => $('#bOpen').click();
 window.__balhaePdf = { S, buildPdf, importFiles, openDriveIds, openFilesAsTabs, transferPages, switchDoc, get DOCS() { return DOCS; }, get ACTIVE() { return ACTIVE; }, stateOf: id => stateOf(docById(id)) };
 })();
 </script>
