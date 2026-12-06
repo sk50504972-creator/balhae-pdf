@@ -447,6 +447,10 @@ dialog .btns{gap:8px;margin-top:18px}
 
 /* 탭 줄: 활성 탭 -1px 겹침 때문에 세로 스크롤바가 생기지 않게 */
 #docTabs{overflow-y:hidden}
+/* 앱 바 한 줄 유지: 검색칸은 남는 폭만큼 줄고, 1600px 미만에서는 취소·다시를 아이콘으로 */
+.appbar .search{flex:1 1 120px;min-width:120px;max-width:230px}
+.appbar #q{width:100%;min-width:0;flex:1 1 auto}
+@media (min-width:761px) and (max-width:1599px){#bUndo,#bRedo{font-size:0;gap:0;min-width:34px;justify-content:center}}
 </style>
 <script>try{var bt=localStorage.getItem('balhae-pdf-theme');if(bt==='light'||bt==='dark')document.documentElement.setAttribute('data-theme',bt)}catch(e){}</script>
 </head>
@@ -2625,7 +2629,7 @@ if ('launchQueue' in window) {
 if (!EMBED && !ANDROID && location.protocol === 'https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn(e));
 
 // ---------- 업데이트 ----------
-const APP_VERSION = '2026.12.06-1806';
+const APP_VERSION = '2026.12.06-1814';
 $('#stVer').textContent = 'v' + APP_VERSION + ' · 업데이트 확인';
 $('#verNow').textContent = 'v' + APP_VERSION;
 let lastUpdCheck = 0, updDismissed = '';
