@@ -450,6 +450,12 @@ dialog .btns{gap:8px;margin-top:18px}
 /* 앱 바 한 줄 유지: 검색칸은 남는 폭만큼 줄고, 1600px 미만에서는 취소·다시를 아이콘으로 */
 .appbar .search{flex:1 1 120px;min-width:120px;max-width:230px}
 .appbar #q{width:100%;min-width:0;flex:1 1 auto}
+.appbar #bPrintMore{padding-left:4px;padding-right:4px;min-width:0;margin-left:-2px}
+/* 표시 도구 「동그라미」 */
+.an.k-circle{border-radius:50%}
+@media (min-width:761px) and (max-width:1439px){#tools [data-tool=circle]{font-size:0;gap:0;min-width:34px;justify-content:center}}
+@media (min-width:761px) and (max-width:1359px){#tools [data-tool=box],#tools [data-tool=circle]{font-size:0;gap:0;min-width:0;padding-left:7px;padding-right:7px}.appbar .search{flex-basis:96px;min-width:96px}}
+@media (min-width:761px) and (max-width:1024px){.appbar button{padding-left:6px;padding-right:6px}}
 @media (min-width:761px) and (max-width:1599px){#bUndo,#bRedo{font-size:0;gap:0;min-width:34px;justify-content:center}}
 </style>
 <script>try{var bt=localStorage.getItem('balhae-pdf-theme');if(bt==='light'||bt==='dark')document.documentElement.setAttribute('data-theme',bt)}catch(e){}</script>
@@ -465,7 +471,8 @@ dialog .btns{gap:8px;margin-top:18px}
       <button id="bSave" class="primary hi" title="지금 작업 중인 파일에 저장 (Ctrl+S)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7.5 3v5h8V3M7 21v-7h10v7"/></svg>저장</button>
       <button id="bSaveAs" title="다른 이름(새 파일)으로 저장 (Ctrl+Shift+S)" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l3 3v4"/><path d="M7.5 3v5h8V3"/><path d="M18.5 13.5l2 2L15 21h-2v-2z"/></svg>다른 이름으로 저장</button>
       <button id="bSaveSel" title="왼쪽에서 선택한 쪽만 새 PDF로 저장" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>선택 쪽만 저장</button>
-      <button id="bPrint" title="인쇄용으로 열기" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>인쇄</button>
+      <button id="bPrint" title="인쇄 (Ctrl+P)" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>인쇄</button>
+      <button id="bPrintMore" title="인쇄 범위 고르기" aria-label="인쇄 범위 고르기">▾</button>
       <button id="bShare" hidden title="카카오톡·메일·드라이브 등으로 보내기" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.3 13.3l7.4 4.3M15.7 6.4l-7.4 4.3"/></svg>공유</button>
       <button id="bDriveSave" hidden title="원본이 있던 구글 드라이브 폴더에 _수정N 새 파일로 저장 (원본은 그대로)" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 18a4.5 4.5 0 1 1 1-8.9A6 6 0 0 1 19 10.5a3.8 3.8 0 0 1-.5 7.5z"/><path d="M12 12v6M9.5 14.5L12 12l2.5 2.5"/></svg>드라이브에 새 파일로</button>
     </div>
@@ -510,6 +517,7 @@ dialog .btns{gap:8px;margin-top:18px}
       <button data-tool="mask" title="개인정보 가리기 (저장 때 완전 삭제 가능)" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="6" y="9.5" width="12" height="5" rx="1" fill="currentColor" stroke="none"/></svg>마스킹</button>
       <button data-tool="highlight" title="형광펜" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 11.5l-5 5V20h3.5l5-5"/><path d="M14 6.5l3.5 3.5-5.5 5.5L8.5 12z"/><path d="M14 6.5L16.5 4 20 7.5 17.5 10"/></svg>형광펜</button>
       <button data-tool="box" title="네모 테두리" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="14" rx="1.5"/></svg>네모</button>
+      <button data-tool="circle" title="동그라미 테두리 (파손 부위 표시)" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><ellipse cx="12" cy="12" rx="8.5" ry="7"/></svg>동그라미</button>
     </div>
     <div class="grp">
       <button id="bSign" title="도장·서명 이미지 넣기" class="hi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 20.5c2.5-.6 4.5-2.4 5.5-5"/><path d="M14 4.5l5.5 5.5-8.5 8.5-4 1 1-4z"/></svg>도장·서명 ▾</button>
@@ -540,7 +548,7 @@ dialog .btns{gap:8px;margin-top:18px}
       <div class="small em-grid">
         <div class="card"><b>탭·합치기</b>여러 파일을 [열기]로 고르면 각각 탭으로 열립니다 · 쪽을 다른 탭으로 끌어 놓으면 이동(Ctrl 누르고 놓으면 복사) · [나란히 보기]로 두 문서를 같이 보며 옮기기</div>
         <div class="card"><b>쪽 정리</b>왼쪽 목록: 끌어서 순서 변경 · <kbd>Ctrl</kbd>/<kbd>Shift</kbd>+클릭 여러 쪽 선택 · <kbd>Delete</kbd> 쪽 삭제</div>
-        <div class="card"><b>단축키</b><kbd>Ctrl+S</kbd> 저장 · <kbd>Ctrl+Z</kbd> 취소 · <kbd>Ctrl+F</kbd> 검색 · <kbd>Ctrl</kbd>+휠 확대/축소 · 텍스트는 더블클릭으로 다시 고치기</div>
+        <div class="card"><b>단축키</b><kbd>Ctrl+S</kbd> 저장 · <kbd>Ctrl+P</kbd> 인쇄 · <kbd>Ctrl+Z</kbd> 취소 · <kbd>Ctrl+F</kbd> 검색 · <kbd>Ctrl</kbd>+휠 확대/축소 · 텍스트는 더블클릭으로 다시 고치기</div>
         <div class="card"><b>PDF 글자</b>드래그로 골라 <kbd>Ctrl+C</kbd> 복사 · 글자를 더블클릭하면 바로 고치기 (<kbd>Enter</kbd> 확정 · <kbd>Esc</kbd> 취소)</div>
       </div>
       <div class="em-note">파일은 이 PC 안에서만 처리되며 인터넷으로 보내지 않습니다.</div>
@@ -570,6 +578,7 @@ dialog .btns{gap:8px;margin-top:18px}
 <div id="sendMenu" class="menu" hidden></div>
 <input id="fSide" type="file" multiple accept=".pdf,application/pdf,image/*" hidden>
 <div id="stampMenu" class="menu" hidden></div>
+<div id="printMenu" class="menu" hidden></div>
 
 <dialog id="dlgPno">
   <form method="dialog">
@@ -1128,7 +1137,7 @@ function selectAnnot(p, a) {
   clearLayerSelection();
   const el = pageEl(p.id)?.querySelector(`.an[data-aid="${a.id}"]`); if (el) el.classList.add('selected');
   if (a.type === 'text') { $('#fSize').value = a.size; $('#fColor').value = a.color; }
-  if (a.type === 'rect' && a.kind === 'box') $('#sColor').value = a.stroke;
+  if (a.type === 'rect' && a.stroke) $('#sColor').value = a.stroke;
 }
 function selected() {
   if (!S.sel) return null;
@@ -1146,6 +1155,7 @@ const RECT_KINDS = {
   mask: () => ({ fill: '#000000', op: 1 }),
   highlight: () => ({ fill: '#ffeb3b', op: 0.4 }),
   box: () => ({ stroke: S.style.shape, sw: 1.5 }),
+  circle: () => ({ stroke: S.style.shape, sw: 1.5 }),
 };
 const HINTS = {
   select: '글자·네모·도장을 끌어서 옮기고, 모서리 점으로 크기를 바꿉니다. PDF 글자는 드래그로 골라 Ctrl+C로 복사하고, 더블클릭하면 바로 고칩니다.',
@@ -1155,6 +1165,7 @@ const HINTS = {
   mask: '가릴 부분(주민번호·계좌 등)을 드래그하세요. 저장할 때 아래 글자까지 완전히 지울 수 있습니다.',
   highlight: '강조할 부분을 드래그하세요.',
   box: '네모를 그릴 부분을 드래그하세요. 선색은 오른쪽에서 바꿉니다.',
+  circle: '동그라미를 그릴 부분을 드래그하세요. 선색은 오른쪽에서 바꿉니다.',
 };
 function setTool(t) {
   if (document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur();
@@ -1289,7 +1300,7 @@ function startEdit(p, a, snap, mode) {
     if (ev.isComposing || composing || ev.keyCode === 229) { ev.stopPropagation(); return; }
     if (ev.key === 'Escape') { ev.preventDefault(); if (srcMode) cancelled = true; el.blur(); }
     else if (srcMode && ev.key === 'Enter' && !ev.shiftKey && !ev.altKey && !ev.ctrlKey && !ev.metaKey) { ev.preventDefault(); el.blur(); }
-    if (!((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's')) ev.stopPropagation();
+    if (!((ev.ctrlKey || ev.metaKey) && /^[sp]$/i.test(ev.key))) ev.stopPropagation();
   };
   const cs = () => { composing = true; };
   const ce = () => { setTimeout(() => { composing = false; }, 0); };
@@ -1792,7 +1803,7 @@ $('#fColor').addEventListener('change', () => {
 });
 $('#sColor').addEventListener('change', () => {
   S.style.shape = $('#sColor').value;
-  const s = selected(); if (s && s.a.kind === 'box') { pushUndo(); s.a.stroke = S.style.shape; markDirty(); renderAnnots(s.p); }
+  const s = selected(); if (s && s.a.stroke) { pushUndo(); s.a.stroke = S.style.shape; markDirty(); renderAnnots(s.p); }
 });
 
 // ---------- page operations ----------
@@ -2015,7 +2026,7 @@ function openMenu(menu, btn) {
   document.querySelectorAll('.menu').forEach(m => { if (m !== menu) m.hidden = true; });
   const r = btn.getBoundingClientRect(); menu.style.left = r.left + 'px'; menu.style.top = r.bottom + 4 + 'px'; menu.hidden = !menu.hidden;
 }
-addEventListener('pointerdown', e => { if (!e.target.closest('.menu') && !e.target.closest('#bSign,#bStamp,#bSend')) document.querySelectorAll('.menu').forEach(m => m.hidden = true); });
+addEventListener('pointerdown', e => { if (!e.target.closest('.menu') && !e.target.closest('#bSign,#bStamp,#bSend,#bPrintMore')) document.querySelectorAll('.menu').forEach(m => m.hidden = true); });
 function buildSignMenu() {
   const m = $('#signMenu'); m.innerHTML = '';
   const list = loadSaved();
@@ -2205,7 +2216,8 @@ async function drawAnnots(out, page, p, map, angle, getFont, imgCache) {
       const o = rectOf(a.x, a.y, a.w, a.h);
       if (a.fill) { o.color = hexRgb(a.fill); o.opacity = a.op ?? 1; }
       if (a.stroke) { o.borderColor = hexRgb(a.stroke); o.borderWidth = a.sw || 1.5; }
-      page.drawRectangle(o);
+      if (a.kind === 'circle') page.drawEllipse({ ...o, x: o.x + o.width / 2, y: o.y + o.height / 2, xScale: o.width / 2, yScale: o.height / 2 });
+      else page.drawRectangle(o);
     } else if (a.type === 'text') {
       if (!a.text) continue;
       const font = await getFont(); const col = hexRgb(a.color); const pad = a.pad || 0; const lr = lhOf(a); const lh = a.size * lr;
@@ -2334,7 +2346,72 @@ async function savePdf(mode, asNew) {
 $('#bSave').onclick = () => savePdf('all');
 $('#bSaveAs').onclick = () => savePdf('all', true);
 $('#bSaveSel').onclick = () => savePdf('sel');
-$('#bPrint').onclick = async () => {
+// ---------- 인쇄: 앱 창 안에서 바로 인쇄 대화상자 ----------
+const canPrint = !ANDROID && typeof window.print === 'function';
+let printClean = () => {}; // 지난 인쇄가 남긴 틀·blob 정리 (인쇄 창이 쓰는 동안은 살려 둔다)
+function firePrint(mode, win, pages) {
+  win.focus();
+  const hook = window.__balhaePrintHook; // 시험용: 실제 인쇄 창 대신 부른다
+  if (typeof hook === 'function') hook({ mode, win, pages }); else win.print();
+}
+// 경로 A: 보이지 않는 틀에 PDF를 넣고 크롬 PDF 뷰어로 인쇄 (벡터 그대로)
+function printFrame(bytes, pages) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })), f = document.createElement('iframe');
+    printClean = () => { f.remove(); URL.revokeObjectURL(url); };
+    f.id = 'printFrame'; f.tabIndex = -1; f.style.cssText = 'position:fixed;left:0;bottom:0;width:0;height:0;border:0';
+    const t = setTimeout(() => rej(new Error('PDF 뷰어가 열리지 않음')), 5000);
+    f.onload = () => {
+      clearTimeout(t); f.onload = null; const ae = document.activeElement;
+      try { firePrint('pdf', f.contentWindow, pages); res(); } catch (e) { rej(e); }
+      f.blur(); if (ae) ae.focus({ preventScroll: true }); // 단축키가 숨은 틀로 가지 않게 초점을 돌려놓는다
+    };
+    f.src = url; document.body.appendChild(f);
+  });
+}
+// 경로 B: PDF 뷰어를 못 쓰면 쪽마다 약 200dpi 이미지로 바꿔 앱 창에서 인쇄
+async function printImages(bytes, prog) {
+  const area = document.createElement('div'), urls = [];
+  const clean = printClean = () => { area.remove(); urls.forEach(u => URL.revokeObjectURL(u)); };
+  area.id = 'printArea'; // vh는 첫 쪽 기준이라 섞인 문서에서 빈 장이 낀다: 세로 쪽 높이 = 긴 변(vmax), 가로 쪽 높이 = 짧은 변(vmin)
+  area.innerHTML = `<style>#printArea{display:none}@page{margin:0}@page pt{size:portrait;margin:0}@page ls{size:landscape;margin:0}
+@media print{html,body{display:block!important;height:auto!important;overflow:visible!important;background:#fff!important}body>*{display:none!important}body>#printArea{display:block!important}
+#printArea div{break-after:page;break-inside:avoid;overflow:hidden}#printArea div:last-child{break-after:auto}#printArea .pt{page:pt}#printArea .ls{page:ls}#printArea img{display:block;width:100%;height:calc(100vmax - 1px);object-fit:contain}#printArea .ls img{height:calc(100vmin - 1px)}}</style>`;
+  const task = pdfjsLib.getDocument({ data: bytes, ...DOC_OPTS });
+  try {
+    const pdf = await task.promise, n = pdf.numPages;
+    for (let i = 1; i <= n; i++) {
+      prog(i, n);
+      const pg = await pdf.getPage(i), v1 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: Math.min(200 / 72, 4000 / Math.max(v1.width, v1.height)) });
+      const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+      await pg.render({ canvasContext: c.getContext('2d'), viewport: vp, annotationMode: pdfjsLib.AnnotationMode.ENABLE }).promise;
+      const url = URL.createObjectURL(await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92))); urls.push(url);
+      c.width = c.height = 0; pg.cleanup();
+      const d = document.createElement('div'), img = new Image(); d.className = vp.width > vp.height ? 'ls' : 'pt'; img.src = url; d.appendChild(img); area.appendChild(d);
+    }
+    document.body.appendChild(area);
+    await Promise.all([...area.querySelectorAll('img')].map(m => m.decode()));
+    addEventListener('afterprint', clean, { once: true }); setTimeout(clean, 600000); // afterprint가 오지 않는 환경 대비
+    firePrint('image', window, n);
+  } finally { task.destroy(); }
+}
+async function runPrint(list) {
+  if (!canPrint || !$('#busy').hidden) return;
+  if (document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur();
+  if (!S.pages.length) return toast('열린 문서가 없습니다');
+  if (!list.length) return toast('인쇄할 쪽을 왼쪽 목록에서 선택하세요 (Ctrl·Shift+클릭)');
+  const raster = askRaster(list), prog = (i, n) => $('#busyText').textContent = `인쇄 준비 중... ${i}/${n}쪽`;
+  printClean(); busy(true, '인쇄 준비 중...');
+  try {
+    const bytes = await buildPdf(list, raster, prog);
+    if (navigator.pdfViewerEnabled) {
+      try { await printFrame(bytes, list.length); return; } catch (e) { console.warn('이미지 인쇄로 대체:', e); printClean(); }
+    }
+    await printImages(bytes, prog);
+  } catch (e) { console.error(e); printClean(); alert('인쇄 준비 실패: ' + (e.message || e)); }
+  finally { busy(false); }
+}
+async function openPdfWindow() {
   if (!S.pages.length) return toast('열린 문서가 없습니다');
   const w = window.open('', '_blank');
   busy(true, '인쇄용 PDF 만드는 중...');
@@ -2344,7 +2421,16 @@ $('#bPrint').onclick = async () => {
     if (w) w.location.href = url; else download(bytes, suggestName('all'));
   } catch (e) { if (w) w.close(); alert('인쇄 준비 실패: ' + e.message); }
   finally { busy(false); }
+}
+$('#bPrint').onclick = () => runPrint(S.pages);
+$('#bPrintMore').onclick = e => {
+  const m = $('#printMenu'), sel = S.pages.filter(p => S.selected.has(p.id)); m.innerHTML = '';
+  for (const [label, fn] of [['현재 쪽만 인쇄', () => runPrint(S.pages.length ? [currentPage()] : [])], [`선택한 쪽만 인쇄 (${sel.length}쪽)`, () => runPrint(sel)], ['새 창에서 PDF로 열기', openPdfWindow]]) {
+    const b = document.createElement('button'); b.textContent = label; b.onclick = () => { m.hidden = true; fn(); }; m.appendChild(b);
+  }
+  openMenu(m, e.currentTarget);
 };
+if (!canPrint) $('#bPrint').hidden = $('#bPrintMore').hidden = true;
 
 // ---------- keyboard ----------
 document.addEventListener('keydown', e => {
@@ -2352,6 +2438,7 @@ document.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (e.ctrlKey || e.metaKey) {
     if (k === 's') { e.preventDefault(); savePdf('all', e.shiftKey); return; }
+    if (k === 'p' && canPrint) { e.preventDefault(); if (!e.repeat) runPrint(S.pages); return; }
     if (k === 'o') { e.preventDefault(); $('#bOpen').click(); return; }
     if (k === 'f') { e.preventDefault(); $('#q').focus(); $('#q').select(); return; }
     if (typing) return;
@@ -2629,7 +2716,7 @@ if ('launchQueue' in window) {
 if (!EMBED && !ANDROID && location.protocol === 'https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn(e));
 
 // ---------- 업데이트 ----------
-const APP_VERSION = '2026.12.06-1814';
+const APP_VERSION = '2026.12.23-1050';
 $('#stVer').textContent = 'v' + APP_VERSION + ' · 업데이트 확인';
 $('#verNow').textContent = 'v' + APP_VERSION;
 let lastUpdCheck = 0, updDismissed = '';
