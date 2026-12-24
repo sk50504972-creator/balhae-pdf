@@ -756,7 +756,7 @@ class EmbeddedCMapFactory {
   }
 }
 class NoStdFontFactory { constructor() {} async fetch() { throw new Error('no standard font data'); } }
-const DOC_OPTS = { CMapReaderFactory: EmbeddedCMapFactory, StandardFontDataFactory: NoStdFontFactory, useWorkerFetch: false, cMapPacked: true, isEvalSupported: false, useSystemFonts: true };
+const DOC_OPTS = { CMapReaderFactory: EmbeddedCMapFactory, StandardFontDataFactory: NoStdFontFactory, useWorkerFetch: false, cMapPacked: true, isEvalSupported: false, useSystemFonts: true, fontExtraProperties: true };
 
 // ---------- Korean font ----------
 const LH = 1.25;
@@ -777,6 +777,7 @@ const baseOff = () => baseOffR(LH);
 const lhOf = a => (a && a.lh > 0 ? a.lh : LH);
 function textWidth(str, size) { mctx.font = `${size}px BalhaeKR`; return mctx.measureText(str).width; }
 function textBox(a) {
+  if (a.src) return srcBox(a);
   const lines = (a.text || '').split('\n'); const pad = a.pad || 0;
   return { w: Math.max(4, ...lines.map(l => textWidth(l, a.size))) + 2 * pad, h: lines.length * a.size * lhOf(a) + 2 * pad };
 }
@@ -957,11 +958,12 @@ async function drawInto(host, p, scale, cache, max, prio) {
   else lruSet(cache, key, c, max);
   if (host.dataset.key !== key || !host.isConnected) return;
   if (c.parentNode && c.parentNode !== host) c = cloneCanvas(c);
-  c.style.width = '100%'; c.style.height = '100%';
+  const dp = window.devicePixelRatio || 1; c.style.width = prio ? c.width / dp + 'px' : '100%'; c.style.height = prio ? c.height / dp + 'px' : '100%';
   host.replaceChildren(c);
 }
 let io, tio;
 function renderPages() {
+  if (S.editing && document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur();
   const host = $('#pages'); host.innerHTML = '';
   if (io) io.disconnect();
   io = new IntersectionObserver(es => {
@@ -1097,6 +1099,7 @@ function makeAnnotEl(a, z) {
   d.className = `an an-${a.type}` + (a.kind ? ' k-' + a.kind : '') + (S.sel && S.sel.aid === a.id ? ' selected' : '');
   d.dataset.aid = a.id;
   positionAnnotEl(d, a, z);
+  if (a.src) return d;
   if (a.type === 'text') {
     d.style.fontSize = a.size * z + 'px'; d.style.color = a.color;
     d.style.padding = (a.pad || 0) * z + 'px';
@@ -1115,6 +1118,7 @@ function makeAnnotEl(a, z) {
 }
 function positionAnnotEl(d, a, z = S.zoom) {
   d.style.left = a.x * z + 'px'; d.style.top = a.y * z + 'px';
+  if (a.src) paintSrcEl(d, a, z);
   if (a.type !== 'text') { d.style.width = a.w * z + 'px'; d.style.height = a.h * z + 'px'; }
 }
 function renderAnnots(p, el) {
@@ -1146,7 +1150,7 @@ function selected() {
 }
 function deleteSelectedAnnot() {
   const s = selected(); if (!s) return false;
-  pushUndo(); s.p.annots = s.p.annots.filter(x => x !== s.a); S.sel = null; markDirty(); renderAnnots(s.p); return true;
+  pushUndo(); if (s.a.src && s.a.text) s.a.text = ''; else s.p.annots = s.p.annots.filter(x => x !== s.a); S.sel = null; markDirty(); renderAnnots(s.p); return true;
 }
 $('#bDelObj').onclick = () => { if (!deleteSelectedAnnot()) toast('먼저 지울 개체(글자·네모·도장)를 클릭해서 선택하세요'); };
 
@@ -1160,7 +1164,7 @@ const RECT_KINDS = {
 const HINTS = {
   select: '글자·네모·도장을 끌어서 옮기고, 모서리 점으로 크기를 바꿉니다. PDF 글자는 드래그로 골라 Ctrl+C로 복사하고, 더블클릭하면 바로 고칩니다.',
   text: '글자를 넣을 곳을 클릭하고 입력하세요. Enter는 줄바꿈, Esc 또는 바깥 클릭으로 끝냅니다.',
-  edittext: 'PDF 글자를 클릭하면 그 줄을, 드래그하면 여러 줄을 바로 고칩니다. Enter 확정 · Shift+Enter 줄바꿈 · Esc 취소. 원래 글자는 흰 상자 아래 남으니 개인정보는 [마스킹]을 쓰세요. (스캔 문서는 글자 인식을 하지 않으므로 화이트아웃 후 텍스트 추가)',
+  edittext: 'PDF 글자를 클릭하면 그 줄을, 드래그하면 여러 줄을 바로 고칩니다. Enter 확정 · Shift+Enter 줄바꿈 · Esc 취소. 원래 글자는 덮개 아래 남으니 개인정보는 [마스킹]을 쓰세요. (스캔 문서는 고칠 부분을 드래그하면 덮고 새로 씁니다)',
   whiteout: '지울 부분을 드래그하세요. 흰색으로 덮입니다.',
   mask: '가릴 부분(주민번호·계좌 등)을 드래그하세요. 저장할 때 아래 글자까지 완전히 지울 수 있습니다.',
   highlight: '강조할 부분을 드래그하세요.',
@@ -1201,7 +1205,7 @@ $('#pages').addEventListener('pointerdown', e => {
   const pe = e.target.closest('.page'); if (!pe) return;
   const p = pageById(pe.dataset.id); if (!p) return;
   const ae = document.activeElement;
-  if (ae && ae.isContentEditable && !ae.contains(e.target)) ae.blur();
+  if (ae && ae.isContentEditable && !ae.contains(e.target)) { ae.blur(); if (S.tool === 'edittext') { e.preventDefault(); return; } }
   setCurrent(p.id);
   const ov = pe.querySelector('.ov'); const r = ov.getBoundingClientRect(); const z = S.zoom;
   const pt = ev => ({ x: (ev.clientX - r.left) / z, y: (ev.clientY - r.top) / z });
@@ -1271,12 +1275,12 @@ $('#pages').addEventListener('dblclick', e => {
     return;
   }
   // [선택] 상태에서 PDF 원문 글자를 더블클릭하면 그 줄을 바로 고친다
-  if (S.tool !== 'select' || !e.target.closest('.txl span')) return;
+  if (S.tool !== 'select') return;
   const p = pageById(pe.dataset.id); if (!p) return;
   const r = pe.querySelector('.ov').getBoundingClientRect();
   const q = { x: (e.clientX - r.left) / S.zoom, y: (e.clientY - r.top) / S.zoom };
   const sl = getSelection(); if (sl) sl.removeAllRanges();
-  editExistingText(p, q);
+  editExistingText(p, q, true);
 });
 
 function addText(p, q) {
@@ -1288,8 +1292,10 @@ function startEdit(p, a, snap, mode) {
   const el = pageEl(p.id)?.querySelector(`.an[data-aid="${a.id}"]`); if (!el) return;
   const orig = a.text;
   // 원문 고치기(mode 'edit' 또는 원문에서 만든 글자 상자): Enter 확정 · Shift+Enter 줄바꿈 · Esc 취소
-  const srcMode = mode === 'edit' || !!a.src;
-  let cancelled = false, composing = false;
+  const srcMode = !!a.src;
+  let cancelled = false, composing = false, after = '', shift = false;
+  const end = esc => { if (esc) cancelled = true; el.blur(); };
+  if (srcMode) openSrcBox(el, a, S.zoom);
   try { el.contentEditable = 'plaintext-only'; } catch { el.contentEditable = 'true'; }
   if (el.contentEditable !== 'plaintext-only') el.contentEditable = 'true';
   el.classList.add('editing'); S.editing = true; el.focus();
@@ -1297,13 +1303,21 @@ function startEdit(p, a, snap, mode) {
   $('#hint').textContent = srcMode ? 'Enter 확정 · Shift+Enter 줄바꿈 · Esc 취소(원래대로) · Ctrl+V 붙여넣기' : 'Enter 줄바꿈 · Esc 또는 바깥 클릭으로 끝냅니다 · Ctrl+V 붙여넣기';
   const kd = ev => {
     // 한글 입력(IME) 조합 중의 Enter·Esc는 조합 확정에만 쓴다
-    if (ev.isComposing || composing || ev.keyCode === 229) { ev.stopPropagation(); return; }
+    shift = ev.shiftKey;
+    if (ev.isComposing || composing || (ev.keyCode === 229 && !srcMode)) {
+      // 원문 고치기에서는 조합이 끝나는 대로 확정·취소한다 (한 번 더 누르지 않게)
+      if (srcMode && !ev.shiftKey) after = /Enter$/.test(ev.code) || ev.key === 'Enter' ? 'ok' : ev.code === 'Escape' || ev.key === 'Escape' ? 'esc' : '';
+      ev.stopPropagation(); return;
+    }
+    if (srcMode && ev.keyCode === 229 && !ev.shiftKey && /Enter$|^Escape$/.test(ev.code)) { ev.preventDefault(); ev.stopPropagation(); end(ev.code === 'Escape'); return; }
     if (ev.key === 'Escape') { ev.preventDefault(); if (srcMode) cancelled = true; el.blur(); }
     else if (srcMode && ev.key === 'Enter' && !ev.shiftKey && !ev.altKey && !ev.ctrlKey && !ev.metaKey) { ev.preventDefault(); el.blur(); }
     if (!((ev.ctrlKey || ev.metaKey) && /^[sp]$/i.test(ev.key))) ev.stopPropagation();
   };
-  const cs = () => { composing = true; };
-  const ce = () => { setTimeout(() => { composing = false; }, 0); };
+  const cs = () => { composing = true; after = ''; };
+  const ce = () => { if (srcMode) composing = false; setTimeout(() => { composing = false; if (after && el.isContentEditable && S.editing) end(after === 'esc'); }, 0); };
+  // 키 순서가 어떻든 Shift 없이 들어오는 줄바꿈은 넣지 않고 확정한다
+  const bi = ev => { if (srcMode && !shift && /^insert(LineBreak|Paragraph)$/.test(ev.inputType)) { ev.preventDefault(); after = after || 'ok'; if (!composing) end(after === 'esc'); } };
   const ps = ev => {
     // 붙여넣기는 글자만 (서식·그림 제외)
     const cd = ev.clipboardData; if (!cd) return;
@@ -1312,7 +1326,9 @@ function startEdit(p, a, snap, mode) {
     if (t) insertPlain(el, t);
   };
   const finish = () => {
-    el.removeEventListener('keydown', kd); el.removeEventListener('blur', finish); el.removeEventListener('paste', ps);
+    // 다른 창을 잠깐 보러 간 것이면 입력 칸을 그대로 둔다
+    if (!document.hasFocus() && document.activeElement === el) return;
+    el.removeEventListener('beforeinput', bi); el.removeEventListener('keydown', kd); el.removeEventListener('blur', finish); el.removeEventListener('paste', ps);
     el.removeEventListener('compositionstart', cs); el.removeEventListener('compositionend', ce);
     S.editing = false; $('#hint').textContent = HINTS[S.tool] || '';
     const txt = el.innerText.replace(/\u00a0/g, ' ').replace(/\r/g, '').replace(/\n+$/, '');
@@ -1320,11 +1336,16 @@ function startEdit(p, a, snap, mode) {
       p.annots = JSON.parse(snap).find(x => x.id === p.id).annots; S.sel = null;
       renderAnnots(p); toast('고치기를 취소했습니다', 1500); return;
     }
-    if (srcMode && txt !== orig) noticeSrcLimit();
-    if (mode === 'edit' && txt === orig) {
-      p.annots = JSON.parse(snap).find(x => x.id === p.id).annots; S.sel = null;
+    if (srcMode) {
+      const now = txt.trim() ? txt : '';
+      if (now !== orig) {
+        a.text = now; pushUndo(snap); markDirty(); noticeSrcLimit();
+        const pt = srcPaint(a); if (!pt.covers.length && !pt.glyphs.length) { p.annots = p.annots.filter(x => x !== a); S.sel = null; } // 처음 글자로 되돌아왔다
+        else if (srcLayout(SRC.get(a.src), now).tight < 0.8) toast('칸보다 길어 글자 폭을 좁혔습니다. 모양을 확인하세요.', 4000);
+      } else if (mode === 'edit') { p.annots = p.annots.filter(x => x !== a); S.sel = null; }
     } else if (!txt.trim()) {
-      p.annots = p.annots.filter(x => x.id !== a.id); S.sel = null;
+      if (mode === 'new') p.annots = JSON.parse(snap).find(x => x.id === p.id).annots; else p.annots = p.annots.filter(x => x.id !== a.id);
+      S.sel = null;
       if (mode !== 'new') { pushUndo(snap); markDirty(); }
     } else if (txt !== orig || mode) {
       a.text = txt; pushUndo(snap); markDirty();
@@ -1332,7 +1353,7 @@ function startEdit(p, a, snap, mode) {
     renderAnnots(p);
   };
   el.addEventListener('keydown', kd); el.addEventListener('blur', finish); el.addEventListener('paste', ps);
-  el.addEventListener('compositionstart', cs); el.addEventListener('compositionend', ce);
+  el.addEventListener('compositionstart', cs); el.addEventListener('compositionend', ce); el.addEventListener('beforeinput', bi);
 }
 
 // text extraction
@@ -1353,32 +1374,9 @@ async function getTextItems(p) {
   }
   textCache.set(key, out); return out;
 }
-async function editExistingText(p, q) {
-  let items;
-  try { items = await getTextItems(p); } catch (e) { console.error(e); items = []; }
-  items = uncoveredItems(p, items);
-  const hit = items.find(it => it.str.trim() && q.x >= it.x - 2 && q.x <= it.x + it.w + 2 && q.y >= it.base - it.h * 0.95 - 2 && q.y <= it.base + it.h * 0.3 + 2);
-  if (!hit) { srcMissToast(p, items); return; }
-  const line = items.filter(it => Math.abs(it.base - hit.base) < hit.h * 0.35 && Math.abs(it.h - hit.h) < hit.h * 0.5).sort((a, b) => a.x - b.x);
-  let L = line.indexOf(hit), R = L;
-  while (L > 0 && line[L].x - (line[L - 1].x + line[L - 1].w) < hit.h * 1.2) L--;
-  while (R < line.length - 1 && line[R + 1].x - (line[R].x + line[R].w) < hit.h * 1.2) R++;
-  const seg = line.slice(L, R + 1);
-  beginSrcEdit(p, [seg], q, hit);
-}
-
-// ---------- 원문 글자 바로 고치기 (흰 상자로 덮고 고친 글자를 위에 쓴다) ----------
-function segText(seg) {
-  let text = '';
-  seg.forEach((it, k) => {
-    if (k > 0) { const gap = it.x - (seg[k - 1].x + seg[k - 1].w); if (gap > it.h * 0.2 && !/\s$/.test(text) && !/^\s/.test(it.str)) text += ' '; }
-    text += it.str;
-  });
-  return text.replace(/\s+$/, '');
-}
 const coverRects = p => p.annots.filter(a => a.type === 'rect' && (a.kind === 'whiteout' || a.kind === 'mask'));
 const maskRects = p => p.annots.filter(a => a.type === 'rect' && a.kind === 'mask');
-const woRects = p => p.annots.filter(a => a.type === 'rect' && a.kind === 'whiteout');
+const woRects = p => p.annots.filter(a => a.type === 'rect' && a.kind === 'whiteout').concat(p.annots.filter(a => a.src).flatMap(srcOrigBoxes));
 // 두 상자가 조금이라도 겹치는지
 function overlapsAny(b, rs) {
   for (const r of rs) { if (Math.min(b.x + b.w, r.x + r.w) - Math.max(b.x, r.x) > 0 && Math.min(b.y + b.h, r.y + r.h) - Math.max(b.y, r.y) > 0) return true; }
@@ -1400,80 +1398,643 @@ function coveredBy(b, rs) {
   }
   return cov / area >= 0.5;
 }
-// 이미 흰 상자·마스킹으로 덮인 원문은 다시 고치기 대상에서 뺀다 (고친 줄은 그 글자 상자를 고친다)
-function uncoveredItems(p, items) {
-  const ms = maskRects(p), ws = woRects(p); if (!ms.length && !ws.length) return items;
-  return items.filter(it => !hiddenBox({ x: it.x, y: it.base - it.h * 0.92, w: it.w, h: it.h * 1.2 }, ms, ws));
+// ---------- 원문 글자 바로 고치기: 바뀐 글자만 덮고, 그 글자의 원본 글꼴로 다시 쓴다 ----------
+// SRC: 고치기 전 원문 줄(만든 뒤 바뀌지 않음). 글자 상자(a.src)에는 열쇠만 있어 되돌리기·복제·쪽 이동의 JSON이 작고 그대로 동작한다.
+const SRC = new Map(), PFONT = new Map(), glyphCache = new Map();
+const inkCtx = document.createElement('canvas').getContext('2d');
+const mulM = pdfjsLib.Util.transform;
+const isSp = t => !t.u.trim();
+// 쪽의 글자를 하나씩(위치·폭·글꼴·코드·색), 선과 칸 경계도 함께 읽는다
+function pageGlyphs(p) {
+  const key = `${p.src}|${p.idx}|${rotT(p)}`;
+  let pr = glyphCache.get(key);
+  if (!pr) { pr = readGlyphs(p); pr.catch(() => glyphCache.delete(key)); lruSet(glyphCache, key, pr, 30); }
+  return pr;
 }
-async function srcMissToast(p, items) {
-  let raw = 0; try { raw = (await layerItems(p)).filter(it => it.str.trim()).length; } catch {}
-  if (!raw) toast('이 쪽에는 글자 정보가 없습니다 (스캔·사진 문서). 글자 인식(OCR)은 하지 않아 원문을 바로 고칠 수 없습니다. [화이트아웃]으로 지운 뒤 [텍스트 추가]를 쓰세요.', 6500);
-  else if (!items.some(it => it.str.trim())) toast('이 쪽 글자는 기울어지거나 세로로 쓰였거나 이미 덮여 있어 바로 고칠 수 없습니다. [화이트아웃] 후 [텍스트 추가]를 쓰세요.', 5500);
-  else toast('여기에서 글자를 찾지 못했습니다. 글자 위를 정확히 누르거나, 여러 줄은 드래그해서 고르세요. 스캔·사진 부분은 [화이트아웃] 후 [텍스트 추가]를 쓰세요.', 5000);
+async function readGlyphs(p) {
+  const pg = await S.sources.get(p.src).pdf.getPage(p.idx + 1);
+  const ol = await pg.getOperatorList(), O = pdfjsLib.OPS;
+  const { w: W, h: H } = dims(p);
+  const gs = [], vr = [], hr = [], areas = []; let skipped = 0, anno = 0;
+  let s = { m: pg.getViewport({ scale: 1, rotation: rotT(p) }).transform, f: null, F: null, fs: 0, cs: 0, ws: 0, hs: 1, ld: 0, rise: 0, tr: 0, col: '#000000', lw: 1, ca: 1 };
+  const st = []; let tm = [1, 0, 0, 1, 0, 0], lx = 0, ly = 0, x = 0, y = 0, path = [];
+  const move = (dx, dy) => { x = lx += dx; y = ly += dy; };
+  const hex = a => (a.length >= 3 && a.every(v => typeof v === 'number') ? '#' + [...a].slice(0, 3).map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('') : '#000000');
+  const setFont = (n, size) => {
+    s.f = n; s.fs = size; s.F = PFONT.get(n);
+    if (!s.F) { try { s.F = pg.commonObjs.get(n); s.F.data = null; s.F.inv = new Map(); PFONT.set(n, s.F); } catch { s.F = null; } }
+  };
+  const show = arr => {
+    const F = s.F, t3 = !!(F && F.isType3Font), fm = (F && F.fontMatrix) || [0.001, 0, 0, 0.001]; let xx = 0;
+    for (const g of arr) {
+      if (typeof g === 'number') { xx -= g * s.fs / 1000; continue; }
+      if (!g) continue;
+      const M = mulM(mulM(s.m, tm), [1, 0, 0, 1, x + xx * s.hs, y + s.rise]);
+      const em = g.width * fm[0], sp = s.cs + (g.isSpace ? s.ws : 0), adv = em * s.fs + sp;
+      const up = -M[3] * s.fs, rt = M[0] * s.fs * s.hs, slant = M[2] * s.fs;
+      if (!anno && F && !F.vertical) {
+        if (up > 0.5 && rt > 0 && Math.abs(M[1] * s.fs) < 0.02 * rt + 0.01 && Math.abs(slant) < 0.6 * up) {
+          const h = up * (t3 ? fm[3] * 1000 : 1);
+          let u = (g.unicode || '').replace(/[\u00a0\u3000]/g, ' ').replace(/[\u0000-\u001f\u200b\ufeff]/g, '');
+          if (!u) u = g.isSpace ? ' ' : '\ufffd';
+          const t = { u, x: M[4], b: M[5], w: em * rt, a: adv * s.hs * M[0], h, sx: rt / up, k: slant / up, f: s.f, c: g.originalCharCode, g: g.fontChar, id: g.operatorListId, col: s.col };
+          if (s.tr === 1 || s.tr === 2) t.bd = Math.max(0.05, s.lw * Math.hypot(s.m[0], s.m[1]));
+          if (s.tr === 3 || s.tr === 7) t.iv = 1;
+          gs.push(t);
+          if (!F.inv.has(u)) F.inv.set(u, { c: t.c, g: t.g, id: t.id, em: em * (t3 ? 0.001 / fm[3] : 1) });
+        } else if ((g.unicode || '').trim()) skipped++;
+      }
+      xx += adv;
+    }
+    x += xx * s.hs;
+  };
+  const paint = (fill, stroke) => {
+    for (const q of path) {
+      const P = q.map(([a, b]) => [s.m[0] * a + s.m[2] * b + s.m[4], s.m[1] * a + s.m[3] * b + s.m[5]]);
+      const xs = P.map(v => v[0]), ys = P.map(v => v[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      const rect = P.every(([a, b]) => (Math.min(a - x0, x1 - a) < 0.05) && (Math.min(b - y0, y1 - b) < 0.05));
+      if (fill && rect) {
+        if (x1 - x0 <= 2.5) vr.push({ x: (x0 + x1) / 2, y0, y1 });
+        if (y1 - y0 <= 2.5) hr.push({ x0, x1, y0, y1 });
+        if (x1 - x0 > 2.5 && y1 - y0 > 2.5) {
+          areas.push({ x0, x1, y0, y1 });
+          vr.push({ x: x0, y0, y1, e: 1 }, { x: x1, y0, y1, e: 1 });
+          // 불투명한 면이 나중에 덮은 글자는 화면에 없다 (이 앱으로 고쳐 저장한 파일을 다시 열었을 때의 옛 글자)
+          if (s.ca >= 0.99) for (let i = gs.length - 1; i >= 0; i--) { const t = gs[i], r = inkBox(t); const ix = Math.min(r.x1, x1) - Math.max(r.x0, x0), iy = Math.min(r.y1, y1) - Math.max(r.y0, y0); if (ix > 0 && iy > 0 && ix * iy >= 0.8 * (r.x1 - r.x0) * (r.y1 - r.y0)) gs.splice(i, 1); }
+        }
+      }
+      if (stroke) {
+        const t = s.lw * Math.hypot(s.m[0], s.m[1]) / 2;
+        for (let i = 1; i < P.length; i++) {
+          const [a, b] = [P[i - 1], P[i]];
+          if (Math.abs(a[0] - b[0]) < 0.05) vr.push({ x: a[0], y0: Math.min(a[1], b[1]), y1: Math.max(a[1], b[1]) });
+          else if (Math.abs(a[1] - b[1]) < 0.05) hr.push({ x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]), y0: a[1] - t, y1: a[1] + t });
+        }
+      }
+    }
+    path = [];
+  };
+  for (let i = 0; i < ol.fnArray.length; i++) {
+    const a = ol.argsArray[i] || [];
+    switch (ol.fnArray[i]) {
+      case O.save: case O.paintFormXObjectBegin: case O.beginGroup:
+        st.push({ ...s });
+        if (ol.fnArray[i] === O.paintFormXObjectBegin && a[0]) s.m = mulM(s.m, a[0]);
+        if (ol.fnArray[i] === O.beginGroup && a[0] && a[0].matrix) s.m = mulM(s.m, a[0].matrix);
+        break;
+      case O.restore: case O.paintFormXObjectEnd: case O.endGroup: if (st.length) s = st.pop(); break;
+      case O.beginAnnotation: anno++; break;
+      case O.endAnnotation: anno--; break;
+      case O.transform: s.m = mulM(s.m, a); break;
+      case O.setLineWidth: s.lw = a[0]; break;
+      case O.setGState: for (const [k, v] of a[0]) { if (k === 'Font') setFont(v[0], v[1]); else if (k === 'LW') s.lw = v; else if (k === 'ca') s.ca = v; } break;
+      case O.beginText: tm = [1, 0, 0, 1, 0, 0]; x = y = lx = ly = 0; break;
+      case O.setCharSpacing: s.cs = a[0]; break;
+      case O.setWordSpacing: s.ws = a[0]; break;
+      case O.setHScale: s.hs = a[0] / 100; break;
+      case O.setLeading: s.ld = -a[0]; break;
+      case O.setFont: setFont(a[0], a[1]); break;
+      case O.setTextRenderingMode: s.tr = a[0]; break;
+      case O.setTextRise: s.rise = a[0]; break;
+      case O.moveText: move(a[0], a[1]); break;
+      case O.setLeadingMoveText: s.ld = a[1]; move(a[0], a[1]); break;
+      case O.setTextMatrix: tm = [...a]; x = y = lx = ly = 0; break;
+      case O.nextLine: move(0, s.ld); break;
+      case O.showText: show(a[0]); break;
+      case O.nextLineShowText: move(0, s.ld); show(a[0]); break;
+      case O.setFillRGBColor: s.col = hex(a); break;
+      case O.setFillColorN: s.col = '#000000'; break;
+      case O.constructPath: {
+        let j = 0; const c = a[1]; let cur = null;
+        for (const op of a[0]) {
+          if (op === O.rectangle) { const [X, Y, w, h] = [c[j], c[j + 1], c[j + 2], c[j + 3]]; j += 4; path.push([[X, Y], [X + w, Y], [X + w, Y + h], [X, Y + h], [X, Y]]); cur = null; }
+          else if (op === O.moveTo) { cur = [[c[j], c[j + 1]]]; path.push(cur); j += 2; }
+          else if (op === O.lineTo) { if (cur) cur.push([c[j], c[j + 1]]); j += 2; }
+          else if (op === O.curveTo) { if (cur) cur.push([c[j], c[j + 1]], [c[j + 4], c[j + 5]]); j += 6; }
+          else if (op === O.curveTo2 || op === O.curveTo3) { if (cur) cur.push([c[j + 2], c[j + 3]]); j += 4; }
+          else if (op === O.closePath && cur) cur.push(cur[0]);
+        }
+        break;
+      }
+      case O.fill: case O.eoFill: paint(1, 0); break;
+      case O.stroke: case O.closeStroke: paint(0, 1); break;
+      case O.fillStroke: case O.eoFillStroke: case O.closeFillStroke: case O.closeEOFillStroke: paint(1, 1); break;
+      case O.endPath: path = []; break;
+    }
+  }
+  return { segs: glyphSegs(gs, vr), hr, vr, areas, W, H, skipped, n: gs.length };
 }
-// lines: 줄별 원문 조각 배열(위에서 아래, 각 줄은 왼쪽에서 오른쪽). q: 클릭 지점(커서 위치), hit: 클릭한 조각
-function beginSrcEdit(p, lines, q, hit) {
-  const all = lines.flat();
-  const hs = all.map(s => s.h).sort((a, b) => a - b);
-  const size = Math.round((hit ? hit.h : hs[Math.floor(hs.length / 2)]) * 10) / 10;
-  const x0 = Math.min(...all.map(s => s.x)), x1 = Math.max(...all.map(s => s.x + s.w));
-  const top = Math.min(...all.map(s => s.base - s.h * 0.92)), bot = Math.max(...all.map(s => s.base + s.h * 0.28));
-  const baseOfLine = seg => seg.reduce((t, s) => t + s.base, 0) / seg.length;
-  const b0 = hit && lines.length === 1 ? hit.base : baseOfLine(lines[0]);
-  let r = LH;
-  if (lines.length > 1) {
-    const pitch = (baseOfLine(lines[lines.length - 1]) - b0) / (lines.length - 1);
-    if (pitch > 0) r = Math.min(4, Math.max(0.9, pitch / size));
+// 세로선이 그 글자 높이에서 칸을 가르는지. 글자 끝(l) 또는 시작(r)에 딱 붙은 면의 가장자리는 칸이 아니라 형광으로 본다
+const splits = (v, mid, h, l, r) => v.y0 < mid && v.y1 > mid && !(v.e && (v.y1 - v.y0 < 1.6 * h || Math.abs(v.x - l) < 0.15 * h || Math.abs(v.x - r) < 0.15 * h));
+// 같은 줄에서 칸 경계(세로선·넓은 간격)로 끊은 글자 묶음
+function glyphSegs(gs, vr) {
+  const lines = [], segs = [];
+  for (const g of gs) {
+    const ln = lines.find(l => Math.abs(l.b - g.b) < Math.min(l.h, g.h) * 0.35 && Math.max(l.h, g.h) < Math.min(l.h, g.h) * 1.5);
+    if (ln) ln.gs.push(g); else lines.push({ b: g.b, h: g.h, gs: [g] });
   }
-  // 마스킹한 곳과 겹치는 블록은 고치지 않는다 (흰 상자·글자가 마스킹 위에 올라가 가린 내용이 다시 드러나거나 불러와지는 것을 막음)
-  if (overlapsAny({ x: x0 - 1, y: top - 1, w: x1 - x0 + 2, h: bot - top + 2 }, maskRects(p))) {
-    toast('마스킹한 부분과 겹쳐 바로 고칠 수 없습니다. 마스킹을 피해 범위를 줄이거나 [텍스트 추가]를 쓰세요.', 5000);
-    return;
+  for (const l of lines) {
+    let cur = null;
+    const end = () => {
+      if (!cur) return;
+      while (cur.length && isSp(cur[0])) cur.shift();
+      while (cur.length && isSp(cur[cur.length - 1])) cur.pop();
+      if (cur.length) { const z = cur[cur.length - 1]; segs.push({ gs: cur, x0: cur[0].x, x1: z.x + z.w, b: l.b, h: cur.map(g => g.h).sort((a, b) => a - b)[cur.length >> 1] }); }
+      cur = null;
+    };
+    for (const g of l.gs.sort((a, b) => a.x - b.x)) {
+      const q = cur && cur[cur.length - 1];
+      if (q) {
+        // 굵게 보이려고 같은 글자를 조금 비켜 겹쳐 찍은 것은 한 글자로 본다
+        const d = cur.slice(-3).find(o => o.u === g.u && !isSp(g) && Math.abs(o.x - g.x) < 0.15 * g.h && Math.abs(o.b - g.b) < 0.15 * g.h);
+        if (d) { (d.dup = d.dup || []).push([g.x - d.x, g.b - d.b]); continue; }
+        const gap = g.x - (q.x + Math.max(q.w, q.a)), mid = g.b - g.h * 0.35;
+        if (gap > g.h * 1.2 || (gap > -0.3 * g.h && vr.some(v => v.x > q.x + q.w * 0.6 && v.x < g.x + g.w * 0.4 && splits(v, mid, g.h, q.x + q.w, g.x)))) end();
+      }
+      (cur = cur || []).push(g);
+    }
+    end();
   }
-  const text = lines.map(segText).join('\n');
-  const snap = snapshot();
-  const wo = { id: nid('a'), type: 'rect', kind: 'whiteout', fill: '#ffffff', op: 1, x: x0 - 1, y: top - 1, w: x1 - x0 + 2, h: bot - top + 2 };
-  const ta = { id: nid('a'), type: 'text', src: 1, x: x0, y: b0 - baseOffR(r) * size, text, size, color: S.style.color, pad: 0 };
-  if (Math.abs(r - LH) > 0.01) ta.lh = Math.round(r * 1000) / 1000;
-  p.annots.push(wo, ta); renderAnnots(p); selectAnnot(p, ta); startEdit(p, ta, snap, 'edit');
-  if (q) placeCaret(p, q);
+  return segs;
+}
+const fontCss = F => `${F.italic ? 'italic' : 'normal'} ${F.black ? 900 : F.bold ? 'bold' : 'normal'} 100px ${(F.systemFontInfo && F.systemFontInfo.css) || `"${F.loadedName}", ${F.fallbackName}`}`;
+const krCss = t => (t.kr === 2 ? '100px BalhaeMJ,Batang,serif' : '100px BalhaeKR,"Malgun Gothic",sans-serif');
+// 명조 문서에서 원본 글꼴에 없는 글자를 쓸 나눔명조(OFL). 따로 둔 파일을 처음 필요할 때 받고, 못 받으면 나눔고딕으로 쓴다
+const MJ = { bytes: null, pr: null };
+function loadMJ() {
+  return MJ.pr = MJ.pr || (async () => {
+    try {
+      const r = await fetch('./font/NanumMyeongjo-Regular.ttf'); if (!r.ok) throw new Error('나눔명조 ' + r.status);
+      const b = new Uint8Array(await r.arrayBuffer()), ff = new FontFace('BalhaeMJ', b.slice().buffer);
+      await ff.load(); document.fonts.add(ff); MJ.bytes = b;
+      for (const v of SRC.values()) v.memo = null;
+      if (!S.editing) for (const p of S.pages) if (p.annots.some(a => a.src)) renderAnnots(p);
+    } catch (e) { console.warn(e); MJ.pr = null; }
+  })();
+}
+const serif = F => !!F && (F.isType3Font || (/batang|myeong|myung|gungsuh|h2mj|바탕|명조|궁서|times|georgia|serif|roman/i.test(F.name || '') && !/sans/i.test(F.name || '')));
+// 그림 글꼴(Type3, 옛 한글 글꼴)의 글자 모양. 단순한 채우기 도형만 다루고 아니면 null
+function type3Path(F, id) {
+  F.t3 = F.t3 || new Map(); if (F.t3.has(id)) return F.t3.get(id);
+  const ol = (F.charProcOperatorList || {})[id], O = pdfjsLib.OPS; let r = null;
+  if (ol) {
+    const pt = new Path2D(); let m = null, ok = true, any = false, bb = [1e9, 1e9, -1e9, -1e9]; let lw = 0, bold = 0; const st = [];
+    const P = (x, y) => { const v = m ? [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]] : [x, y]; bb = [Math.min(bb[0], v[0]), Math.min(bb[1], v[1]), Math.max(bb[2], v[0]), Math.max(bb[3], v[1])]; return v; };
+    ol.fnArray.forEach((k, i) => {
+      const a = ol.argsArray[i] || [];
+      if (k === O.save) st.push(m); else if (k === O.restore) m = st.pop() || null; else if (k === O.transform) m = m ? mulM(m, a) : [...a];
+      else if (k === O.constructPath) {
+        let j = 0, last = [0, 0]; const c = a[1]; any = true;
+        for (const op of a[0]) {
+          if (op === O.rectangle) { const [x, y, w, h] = c.slice(j, j + 4); j += 4; pt.moveTo(...P(x, y)); pt.lineTo(...P(x + w, y)); pt.lineTo(...P(x + w, y + h)); pt.lineTo(...P(x, y + h)); pt.closePath(); }
+          else if (op === O.moveTo) { last = P(c[j], c[j + 1]); pt.moveTo(...last); j += 2; }
+          else if (op === O.lineTo) { last = P(c[j], c[j + 1]); pt.lineTo(...last); j += 2; }
+          else if (op === O.curveTo) { const e = P(c[j + 4], c[j + 5]); pt.bezierCurveTo(...P(c[j], c[j + 1]), ...P(c[j + 2], c[j + 3]), ...e); last = e; j += 6; }
+          else if (op === O.curveTo2) { const e = P(c[j + 2], c[j + 3]); pt.bezierCurveTo(...last, ...P(c[j], c[j + 1]), ...e); last = e; j += 4; }
+          else if (op === O.curveTo3) { const e = P(c[j + 2], c[j + 3]); pt.bezierCurveTo(...P(c[j], c[j + 1]), ...e, ...e); last = e; j += 4; }
+          else if (op === O.closePath) pt.closePath();
+        }
+      } else if (k === O.setLineWidth) lw = a[0] * (m ? Math.hypot(m[0], m[1]) : 1);
+      else if (k === O.fillStroke || k === O.eoFillStroke || k === O.closeFillStroke || k === O.closeEOFillStroke) bold = lw;
+      else if (/^(paint|stroke|shading|show)/.test(Object.keys(O).find(n => O[n] === k) || '')) ok = false;
+    });
+    if (ok && any) r = { pt, lw: bold, bb: [bb[0] - bold / 2, bb[1] - bold / 2, bb[2] + bold / 2, bb[3] + bold / 2] };
+  }
+  F.t3.set(id, r); return r;
+}
+// 글자 하나가 실제로 잉크를 묻히는 상자 (쪽 좌표)
+function inkBox(t) {
+  const F = t.f && PFONT.get(t.f); let l = 0, r = t.w / t.h / t.sx, up = 0.88, dn = 0.2;
+  if (!isSp(t)) {
+    if (F && F.isType3Font) { const q = type3Path(F, t.id), m = F.fontMatrix; if (q) { const n = 1 / (m[3] * 1000); l = q.bb[0] * m[0] * n; r = q.bb[2] * m[0] * n; up = q.bb[3] * m[3] * n; dn = -q.bb[1] * m[3] * n; } }
+    else {
+      const key = t.g || t.u, C = F ? (F.ink = F.ink || new Map()) : inkBox.kr[t.kr === 2 ? 1 : 0];
+      let m = C.get(key);
+      if (!m) { inkCtx.font = F ? fontCss(F) : krCss(t); const v = inkCtx.measureText(key); m = { l: -v.actualBoundingBoxLeft / 100, r: v.actualBoundingBoxRight / 100, up: v.actualBoundingBoxAscent / 100, dn: v.actualBoundingBoxDescent / 100, w: v.width / 100 }; if (!(F && !document.fonts.check(inkCtx.font))) C.set(key, m); }
+      if (m.r - m.l > 0.01) ({ l, r, up, dn } = m);
+    }
+  }
+  const e = (t.bd || 0) / 2, ds = t.dup || [], dx = v => Math.max(0, ...ds.map(d => d[0] * v)), dy = v => Math.max(0, ...ds.map(d => d[1] * v));
+  const s0 = t.h * t.sx, sk = t.k || 0;
+  return { x0: t.x + l * s0 - Math.max(0, sk * dn * t.h) - e - dx(-1), x1: t.x + r * s0 + Math.max(0, sk * up * t.h) + e + dx(1), y0: t.b - up * t.h - e - dy(-1), y1: t.b + dn * t.h + e + dy(1) };
+}
+inkBox.kr = [new Map(), new Map()];
+// 그 글꼴에 실제로 들어 있는 글자 찾기. 없으면 null (내장 나눔고딕으로 쓴다)
+function fontGlyph(rec, st, ch) {
+  const F = PFONT.get(st.f); if (!F || st.iv) return null;
+  const get = F => {
+    if (F.inv.has(ch)) return F.inv.get(ch);
+    if (!F.rev) {
+      F.rev = new Map(); const tu = (F.toUnicode && F.toUnicode._map) || {}, tf = F.toFontChar || [];
+      for (const c in tu) { const u = typeof tu[c] === 'number' ? String.fromCodePoint(tu[c]) : tu[c]; if (tf[c] !== undefined && u && !F.rev.has(u)) F.rev.set(u, +c); }
+    }
+    let r = null; const c = F.rev.get(ch);
+    if (c !== undefined && ch.trim() && !F.isType3Font && !F.missingFile) {
+      const g = String.fromCodePoint(F.toFontChar[c]); inkCtx.font = fontCss(F); const m = inkCtx.measureText(g);
+      if (m.actualBoundingBoxRight + m.actualBoundingBoxLeft > 1) r = { c, g, em: m.width / 100 };
+    }
+    F.inv.set(ch, r); return r;
+  };
+  let r = get(F); if (r) return { ...r, f: st.f };
+  if (F.isType3Font) for (const f of rec.fonts) { const G = PFONT.get(f); if (G !== F && G.isType3Font && G.inv.get(ch)) return { ...G.inv.get(ch), f }; }
+  return null;
+}
+const krHas = (k, ch) => { const o = k === 2 ? MJ : FONT; o.fk = o.fk || fontkit.create(o.bytes); return o.fk.hasGlyphForCodePoint(ch.codePointAt(0)); };
+// 고치기 전 글자(rec.toks)와 고친 문장을 맞대어, 그대로 둘 글자와 새로 그릴 글자의 자리를 정한다
+function srcLayout(rec, text) {
+  if (rec.memo && rec.memo.text === text) return rec.memo;
+  const T = rec.toks, old = [], nw = [...text]; T.forEach((t, i) => { for (const ch of t.u) old.push({ ch, i }); });
+  const map = new Array(nw.length).fill(-1); let a = 0, b = 0;
+  while (a < nw.length && a < old.length && nw[a] === old[a].ch) { map[a] = a; a++; }
+  while (b < nw.length - a && b < old.length - a && nw[nw.length - 1 - b] === old[old.length - 1 - b].ch) { map[nw.length - 1 - b] = old.length - 1 - b; b++; }
+  const n = nw.length - a - b, m = old.length - a - b;
+  if (n && m && n * m < 4e6) {
+    const D = new Uint16Array((n + 1) * (m + 1)), w = m + 1;
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) D[i * w + j] = nw[a + i] === old[a + j].ch ? D[(i + 1) * w + j + 1] + 1 : Math.max(D[(i + 1) * w + j], D[i * w + j + 1]);
+    for (let i = 0, j = 0; i < n && j < m;) { if (nw[a + i] === old[a + j].ch && D[i * w + j] === D[(i + 1) * w + j + 1] + 1) { map[a + i] = a + j; i++; j++; } else if (D[(i + 1) * w + j] >= D[i * w + j + 1]) i++; else j++; }
+  }
+  const kept = new Set(map), real = i => T[i] && !T[i].s && !T[i].v;
+  // 새로 넣은 글자는 그 자리에 있던(지운) 글자, 없으면 바로 앞 글자의 모양을 따른다
+  const styleAt = o => { for (let i = o; i < T.length && !T[i].s; i++) if (real(i)) return T[i]; for (let i = Math.min(o, T.length - 1); i >= 0; i--) if (real(i)) return T[i]; return T.find((t, i) => real(i)); };
+  const lines = [[[]]]; let last = 0;
+  for (let i = 0; i < nw.length;) {
+    const ln = lines[lines.length - 1], o = map[i];
+    if (nw[i] === '\n') { lines.push([[]]); if (o >= 0) last = o + 1; i++; continue; }
+    if (o >= 0) {
+      const ti = old[o].i, t = T[ti], len = [...t.u].length;
+      if (t.s) { ln.push([]); last = o + 1; i++; continue; }
+      let ok = o === 0 || old[o - 1].i !== ti; for (let k = 1; ok && k < len; k++) ok = map[i + k] === o + k;
+      if (ok) { ln[ln.length - 1].push({ t, ti }); last = o + len; i += len; continue; }
+    }
+    const rm = old[last] && !kept.has(last) && !T[old[last].i].s;
+    ln[ln.length - 1].push({ ch: nw[i] === '\t' ? ' ' : nw[i], st: rm || last === 0 ? styleAt(old[last] ? old[last].i : T.length - 1) : styleAt2(old[last - 1].i) });
+    if (rm) last++;
+    i++;
+  }
+  function styleAt2(i) { for (let j = i; j >= 0; j--) { if (real(j) && !isSp(T[j])) return T[j]; } return styleAt(i); }
+  const out = [], still = new Set(); let tight = 1;
+  lines.forEach((cells, j) => {
+    const L = rec.lines[j], z = rec.lines[rec.lines.length - 1], base = L ? L.b : z.b + (j - rec.lines.length + 1) * rec.size * rec.r;
+    cells.forEach((its, ci) => {
+      if (!its.length) return;
+      const k0 = its.find(q => q.t), hl = L || z, C = k0 ? rec.cells[k0.t.ce] : (hl.cells[Math.min(ci, hl.cells.length - 1)]);
+      let pen = C.x0, prev = null; const row = [];
+      for (const q of its) {
+        let g;
+        if (q.t) { g = { ...q.t, ti: q.ti }; if (prev && prev.ti === q.ti - 1) pen = prev.x + q.t.x - T[prev.ti].x; g.dy = q.t.b - rec.lines[q.t.ln].b; }
+        else {
+          const s = q.st, hit = fontGlyph(rec, s, q.ch), sp = s.v || isSp(s) ? 0 : s.n - s.w;
+          g = { u: q.ch, h: s.h, sx: s.sx, k: s.k, col: s.col, dy: s.b - rec.lines[s.ln].b };
+          if (hit) { Object.assign(g, { f: hit.f, c: hit.c, g: hit.g, id: hit.id, w: hit.em * s.h * s.sx }); if (s.bd) g.bd = s.bd; if (s.dup) g.dup = s.dup; }
+          else {
+            // 원본 글꼴에 없는 글자: 나눔고딕을 원문 글자 폭에 맞춰 쓴다
+            const F = PFONT.get(s.f), hang = /[\uac00-\ud7a3]/.test(q.ch);
+            g.kr = MJ.bytes && serif(F) && krHas(2, q.ch) ? 2 : 1; inkCtx.font = krCss(g); const nat = inkCtx.measureText(q.ch).width / 100;
+            const em = hang && C.hang ? C.hang : isSp(g) ? 0.3 : nat;
+            g.w = em * s.h * s.sx; if (em < nat) g.sx *= em / nat; else g.off = (em - nat) * s.h * s.sx / 2;
+            if (F && (F.bold || F.black || s.bd || s.dup || (F.isType3Font && type3Path(F, s.id)?.lw) || /bold|heavy|hdr|B$/i.test(F.name || ''))) g.bd = s.h * 0.035;
+          }
+          g.n = g.w + sp;
+        }
+        g.x = pen; g.b = base + g.dy; pen += g.n; prev = g; row.push(g);
+      }
+      while (row.length && isSp(row[row.length - 1])) row.pop();
+      if (!row.length) return;
+      const e = row[row.length - 1], x1 = e.x + e.w, d = C.x1 - x1; let sh = 0;
+      if (Math.abs(d) > 0.01) {
+        if (C.just && row.length > 1 && Math.abs(d) < 0.06 * (C.x1 - C.x0) && row.length > 8) row.forEach((g, i) => { g.x += d * i / (row.length - 1); });
+        else {
+          sh = C.al === 'r' ? d : C.al === 'c' ? d / 2 : 0;
+          const A = C.x0 + sh, B = x1 + sh, wd = B - A; let q = 1, an = A, to = A;
+          if (C.al === 'l' && B > C.hi) q = (C.hi - A) / wd;
+          else if (C.al === 'r' && A < C.lo) { q = (B - C.lo) / wd; to = C.lo; }
+          else if (C.al === 'c' && (A < C.lo || B > C.hi)) { q = Math.min(1, (C.hi - C.lo) / wd); to = q < 1 ? C.lo : A < C.lo ? C.lo : C.hi - wd; }
+          q = Math.max(0.5, q); tight = Math.min(tight, q);
+          for (const g of row) { g.x = to + (g.x + sh - an) * q; if (q < 1) { g.w *= q; g.sx *= q; if (g.off) g.off *= q; } }
+        }
+      }
+      for (const g of row) {
+        if (g.ti !== undefined) { const t = T[g.ti]; if (Math.abs(g.x - t.x) < 0.02 && Math.abs(g.b - t.b) < 0.02 && g.sx === t.sx) { g.x = t.x; g.b = t.b; g.still = 1; still.add(g.ti); } }
+        if (g.off) { g.x += g.off; delete g.off; }
+        out.push(g);
+      }
+    });
+  });
+  return (rec.memo = { text, glyphs: out, part: srcCovers(rec, still), all: srcCovers(rec, new Set()), tight });
+}
+// 옮기거나 지운 글자가 있던 자리만 덮는 상자. 남은 옆 글자와 밑줄·표 선은 비켜 간다
+function srcCovers(rec, still) {
+  const T = rec.toks, out = [];
+  T.forEach((t, i) => {
+    if (!t.bands || still.has(i)) return;
+    const k = t.ink, c = (k.x0 + k.x1) / 2; let x0 = k.x0 - 0.5, x1 = k.x1 + 0.5;
+    for (const j of [i - 1, i + 1]) if (still.has(j) && T[j].ink) { const o = T[j].ink; if (j < i && o.x1 < c) x0 = Math.max(x0, Math.min(k.x0, o.x1)); if (j > i && o.x0 > c) x1 = Math.min(x1, Math.max(k.x1, o.x0)); }
+    for (const [y0, y1, n, bg] of t.bands) out.push({ x0, x1, y0, y1, n, bg });
+  });
+  return out;
+}
+function coverBands(G, t, im) {
+  const k = t.ink, x0 = k.x0, x1 = k.x1, edge = []; let bands = [[k.y0 - 1, k.y1 + 1, 0]]; // 기준선이 픽셀에 맞춰지면 획이 1px 남짓 더 나온다
+  const cutAt = (p, q, w = 1) => { bands = bands.flatMap(([a, b, n]) => (q <= a || p >= b ? [[a, b, n]] : [[a, p, n | 2 * w], [q, b, n | w]])); };
+  for (const r of G.hr) if (r.x0 < x1 && r.x1 > x0) cutAt(r.y0, r.y1);
+  for (const r of G.areas) if (Math.min(r.x1, x1) - Math.max(r.x0, x0) > 0.5 * (x1 - x0)) { for (const y of [r.y0, r.y1]) {
+    if (y <= bands[0][0] || y >= bands[bands.length - 1][1]) continue;
+    if (G.hr.some(q => q.x0 < x1 && q.x1 > x0 && q.y0 < y + 1 && q.y1 > y - 1)) cutAt(y, y); else { cutAt(y, y, 4); edge.push([y, y === r.y0 ? -1 : 1]); }
+  } }
+  // 선·가장자리로 잘린 조각에 글자가 없으면 덮지 않는다
+  const at = (y, h) => pickColor(im, { x: x0 - 0.15 * t.h, y, w: x1 - x0 + 0.3 * t.h, h }, t.col).bg, px = im ? 1 / im.s : 1;
+  t.bands = bands.filter(([a, b, n]) => b - a > 0.05 && (!n || Math.min(b, k.y1) - Math.max(a, k.y0) > 0.05)).map(([a, b, n]) => [a, b, n, at(a, b - a)]);
+  // 면의 가장자리 픽셀 줄: 바깥 바탕을 먼저 얇게 칠하고 안쪽 면을 제 위치까지 덧칠해 원래 가장자리와 같게 만든다
+  for (const [y, o] of edge) t.bands.unshift([o < 0 ? y - 0.35 : y, o < 0 ? y : y + 0.35, 0, at(y + o * 1.7 * px - 0.5 * px, px)]);
+}
+// 고칠 때의 쪽 방향에서 지금 쪽 방향으로 옮기는 식 (고친 뒤 쪽을 돌려도 따라간다)
+function srcTurn(rec, a) {
+  const r = a.rot || 0, { W, H } = rec;
+  const t = r === 90 ? (x, y) => [H - y, x] : r === 180 ? (x, y) => [W - x, H - y] : r === 270 ? (x, y) => [y, W - x] : (x, y) => [x, y];
+  t.box = b => { const p = t(b.x, b.y), q = t(b.x + b.w, b.y + b.h); return { x: Math.min(p[0], q[0]), y: Math.min(p[1], q[1]), w: Math.abs(p[0] - q[0]), h: Math.abs(p[1] - q[1]) }; };
+  return t;
+}
+const srcOrigBoxes = a => { const rec = SRC.get(a.src), t = srcTurn(rec, a); return rec.cells.map(c => t.box({ x: c.x0, y: c.b - c.h * 0.92, w: c.x1 - c.x0, h: c.h * 1.2 })); };
+function srcBox(a) { const rec = SRC.get(a.src), b = srcTurn(rec, a).box(rec.box), k = a.size / rec.size; return { w: b.w * k, h: b.h * k }; }
+// 그릴 것: 덮개와 글자 (옮기거나 크기·색을 바꾸면 줄 전체를 다시 그린다)
+function srcPaint(a) {
+  const rec = SRC.get(a.src), L = srcLayout(rec, a.text), turn = srcTurn(rec, a), o = turn.box(rec.box), k = a.size / rec.size;
+  const dx = a.x - o.x, dy = a.y - o.y, col = a.color !== rec.color ? a.color : null, all = Math.abs(dx) + Math.abs(dy) > 0.02 || k !== 1 || !!col;
+  const at = (x, y) => { const p = turn(rec.box.x + (x - rec.box.x) * k, rec.box.y + (y - rec.box.y) * k); return [p[0] + dx, p[1] + dy]; };
+  return { covers: all ? L.all : L.part, glyphs: L.glyphs.filter(g => all || !g.still), turn, at, col, k };
+}
+// 캔버스에 그린다. m = 쪽 좌표 -> 픽셀 (배율 s, 원점 ox, oy)
+function drawSrc(g, a, s, ox, oy, coversOnly) {
+  const P = srcPaint(a);
+  for (const c of P.covers) {
+    const p = P.turn(c.x0, c.y0), q = P.turn(c.x1, c.y1), r = a.rot || 0;
+    const X = [p[0], q[0]].map(v => v * s - ox).sort((x, y) => x - y), Y = [p[1], q[1]].map(v => v * s - oy).sort((x, y) => x - y);
+    // 바깥으로 픽셀을 맞춰 잔상을 없앤다. 선에 닿는 쪽은 선을 지우지 않게 안으로 맞춘다
+    const fl = r === 90 || r === 180, f = [fl ? c.n >> 1 & 1 : c.n & 1, fl ? c.n & 1 : c.n >> 1 & 1], x = [fl ? c.n & 8 : c.n & 4, fl ? c.n & 4 : c.n & 8], v = r % 180 ? X : Y, u = r % 180 ? Y : X;
+    const e = [x[0] ? v[0] : f[0] ? Math.ceil(v[0] - 0.01) : Math.floor(v[0]), x[1] ? v[1] : f[1] ? Math.floor(v[1] + 0.01) : Math.ceil(v[1])], w = [Math.floor(u[0]), Math.ceil(u[1])];
+    g.fillStyle = c.bg; if (r % 180) g.fillRect(e[0], w[0], e[1] - e[0], w[1] - w[0]); else g.fillRect(w[0], e[0], w[1] - w[0], e[1] - e[0]);
+  }
+  if (coversOnly) return;
+  for (const t of P.glyphs) {
+    if (isSp(t) || t.iv) continue;
+    const F = t.f && PFONT.get(t.f), o = P.at(t.x, t.b), e = P.at(t.x + 1, t.b), n = P.at(t.x, t.b - 1), q = s * t.h / 100, sk = t.k || 0;
+    const ex = [e[0] - o[0], e[1] - o[1]], ey = [n[0] - o[0], n[1] - o[1]];
+    g.fillStyle = g.strokeStyle = P.col || t.col;
+    for (const d of [[0, 0], ...(t.dup || [])]) {
+      const z = d[0] || d[1] ? P.at(t.x + d[0], t.b + d[1]) : o;
+      g.save(); g.transform(ex[0] * q * t.sx, ex[1] * q * t.sx, -(ey[0] + sk * ex[0]) * q, -(ey[1] + sk * ex[1]) * q, Math.fround(z[0] * s) - ox, Math.fround(z[1] * s) - oy); // 기준선 반올림이 쪽 그림과 같아지게 쪽 좌표에서 먼저 줄인다
+      const p3 = F && F.isType3Font && type3Path(F, t.id);
+      if (p3) { const m = F.fontMatrix, v = 0.1 / m[3]; g.scale(m[0] * v, -m[3] * v); g.fill(p3.pt); if (p3.lw) { g.lineWidth = Math.max(p3.lw, 1 / (m[0] * v * q * t.sx)); g.stroke(p3.pt); } }
+      else {
+        // pdf.js와 같은 글꼴 크기(16~100px)로 그려야 힌팅이 같아 굵기가 원문과 맞는다
+        const fz = Math.max(16, Math.min(100, t.h)); g.scale(100 / fz, 100 / fz); g.font = (F && !F.isType3Font ? fontCss(F) : krCss(t)).replace('100px', fz + 'px'); const ch = F && !F.isType3Font ? t.g : t.u;
+        if (F && F.missingFile) { const mw = g.measureText(ch).width, w = t.w / t.h / t.sx * fz; if (mw > w && w > 0) g.scale(w / mw, 1); }
+        g.fillText(ch, 0, 0);
+        if (t.bd) { g.lineWidth = t.bd / t.h * fz; g.strokeText(ch, 0, 0); }
+      }
+      g.restore();
+    }
+  }
+}
+// 화면용 캔버스. 쪽 그림과 같은 픽셀 격자에 놓는다
+function srcCanvas(a, z, coversOnly) {
+  const P = srcPaint(a), s = z * (window.devicePixelRatio || 1); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  const add = ([x, y]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
+  for (const c of P.covers) { add(P.turn(c.x0, c.y0)); add(P.turn(c.x1, c.y1)); }
+  if (!coversOnly) for (const t of P.glyphs) { add(P.at(t.x - t.h * 0.4, t.b - t.h * 1.1)); add(P.at(t.x + t.w + t.h * 0.4, t.b + t.h * 0.4)); }
+  if (x1 < x0) return null;
+  const c = document.createElement('canvas'), ox = Math.floor(x0 * s) - 1, oy = Math.floor(y0 * s) - 1;
+  c.width = Math.ceil(x1 * s) + 1 - ox; c.height = Math.ceil(y1 * s) + 1 - oy;
+  drawSrc(c.getContext('2d'), a, s, ox, oy, coversOnly);
+  const d = window.devicePixelRatio || 1;
+  c.style.cssText = `position:absolute;pointer-events:none;max-width:none;width:${c.width / d}px;height:${c.height / d}px`;
+  c._at = [ox / d, oy / d]; return c;
+}
+function paintSrcEl(d, a, z) {
+  const b = srcBox(a), c = srcCanvas(a, z); d.style.width = b.w * z + 'px'; d.style.height = b.h * z + 'px';
+  if (c) { c.style.left = c._at[0] - a.x * z + 'px'; c.style.top = c._at[1] - a.y * z + 'px'; d.replaceChildren(c); } else d.replaceChildren();
+}
+// 편집을 여는 동안: 줄 전체를 바탕색 칸으로 가리고 문장을 글자로 보여 준다
+function openSrcBox(el, a, z) {
+  const rec = SRC.get(a.src), k = a.size / rec.size, l0 = rec.lines[0], C = rec.cells[l0.cells[0].i], first = rec.text.split('\n')[0];
+  if (srcPaint(a).covers.length) { const c = srcCanvas(a, z, true); if (c) { c.style.left = c._at[0] + 'px'; c.style.top = c._at[1] + 'px'; el.before(c); } }
+  el.replaceChildren(); el.textContent = a.text;
+  const x1 = rec.cells[l0.cells[l0.cells.length - 1].i].x1, ls = first.includes('\t') ? 0 : (x1 - C.x0 - textWidth(first, rec.size)) / Math.max(1, [...first].length);
+  Object.assign(el.style, { fontSize: a.size * z + 'px', lineHeight: String(rec.r), color: a.color, background: C.bg, letterSpacing: Math.max(-0.2 * a.size, Math.min(0.5 * a.size, ls * k)) * z + 'px', width: 'auto', height: 'auto', minWidth: rec.box.w * k * z + 'px', tabSize: '4', zIndex: '3' });
+}
+// 고칠 줄을 연다. rows: 줄별 글자 묶음. q: 누른 자리(커서)
+function beginSrcEdit(p, G, rows, q) {
+  const segs = rows.flat(), hs = segs.map(s => s.h).sort((a, b) => a - b), size = hs[hs.length >> 1];
+  if (segs.some(s => overlapsAny({ x: s.x0 - 1, y: s.b - s.h * 0.92 - 1, w: s.x1 - s.x0 + 2, h: s.h * 1.2 + 2 }, maskRects(p)))) {
+    toast('마스킹한 부분과 겹쳐 바로 고칠 수 없습니다. 마스킹을 피해 범위를 줄이거나 [텍스트 추가]를 쓰세요.', 5000); return;
+  }
+  if (segs.some(s => s.gs.some(g => serif(PFONT.get(g.f))))) loadMJ();
+  const rec = { W: G.W, H: G.H, toks: [], lines: [], cells: [], size, r: LH, fonts: new Set(segs.flatMap(s => s.gs.map(g => g.f))) };
+  for (const s of G.segs) for (const g of s.gs) if (PFONT.get(g.f)?.isType3Font) rec.fonts.add(g.f);
+  const sep = u => rec.toks.push({ u, s: 1 });
+  rows.forEach((row, ln) => {
+    if (ln) sep('\n');
+    const L = { b: row[0].b, cells: [] }; rec.lines.push(L);
+    row.forEach((s, k) => {
+      if (k) sep('\t');
+      let run = null;
+      s.gs.forEach((g, j) => {
+        const v = s.gs[j - 1], gap = v ? g.x - (v.x + Math.max(v.w, v.a)) : 0;
+        if (v && gap > 0.8 * g.h && !isSp(g) && !isSp(v)) { sep('\t'); run = null; }
+        if (!run) { run = { i: rec.cells.length, x0: g.x, x1: 0, b: s.b, h: s.h, seg: s }; rec.cells.push(run); L.cells.push(run); }
+        else if (gap > 0.2 * g.h && !isSp(g) && !isSp(v)) rec.toks.push({ u: ' ', v: 1, x: v.x + v.a, b: g.b, w: gap, a: gap, h: g.h, sx: 1, ln, ce: run.i });
+        rec.toks.push({ ...g, ln, ce: run.i }); run.x1 = g.x + g.w;
+      });
+    });
+  });
+  // 다음 글자까지의 실제 간격 (한글은 글자마다 자리를 따로 정해 글자 폭과 다를 수 있다)
+  rec.toks.forEach((t, i) => { const n = rec.toks[i + 1]; if (!t.s) t.n = n && !n.s ? n.x - t.x : t.a; });
+  const pitch = rec.lines.length > 1 ? (rec.lines[rec.lines.length - 1].b - rec.lines[0].b) / (rec.lines.length - 1) : 0;
+  if (pitch > 0) rec.r = Math.min(4, Math.max(0.9, pitch / size));
+  const X0 = Math.min(...segs.map(s => s.x0)) - 2 * size, Y0 = rec.lines[0].b - 2 * size;
+  const im = grab(pageEl(p.id)?.querySelector('.ch canvas'), G.W, { x: X0, y: Y0, w: Math.max(...segs.map(s => s.x1)) - X0 + 2 * size, h: rec.lines[rec.lines.length - 1].b - Y0 + size });
+  for (const c of rec.cells) {
+    cellAlign(G, c, rec);
+    const own = rec.toks.filter(t => t.ce === c.i && !t.v), ha = own.filter(t => /^[\uac00-\ud7a3]$/.test(t.u)); c.hang = ha.length ? ha.reduce((n, t) => n + t.w / t.h / t.sx, 0) / ha.length : 0;
+    const col = pickColor(im, { x: c.x0 - 0.2 * c.h, y: c.b - 0.95 * c.h, w: c.x1 - c.x0 + 0.4 * c.h, h: 1.2 * c.h }, own[0].iv ? null : own[0].col); c.bg = col.bg;
+    for (const t of own) { if (t.iv) t.col = col.ink; if (!isSp(t)) { t.ink = inkBox(t); coverBands(G, t, im); } }
+    delete c.seg;
+  }
+  const x0 = Math.min(...rec.cells.map(c => c.x0)), x1 = Math.max(...rec.cells.map(c => c.x1)), y = rec.lines[0].b - baseOffR(rec.r) * size;
+  rec.box = { x: x0, y, w: x1 - x0, h: rec.lines.length * size * rec.r };
+  rec.text = rec.toks.map(t => t.u).join('');
+  const cnt = {}; for (const t of rec.toks) if (!t.s && !t.v && !isSp(t)) cnt[t.col] = (cnt[t.col] || 0) + 1;
+  rec.color = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || '#000000';
+  const id = nid('o'), snap = snapshot(); SRC.set(id, rec);
+  const a = { id: nid('a'), type: 'text', src: id, x: x0, y, text: rec.text, size, color: rec.color, pad: 0, lh: rec.r };
+  p.annots.push(a); renderAnnots(p); selectAnnot(p, a); startEdit(p, a, snap, 'edit');
+  if (q) {
+    let n = 0, best = null; for (const t of rec.toks) { const len = t.u.length; if (!t.s) { const d = Math.abs(q.x - t.x - t.w / 2); if (!best || d < best.d) best = { d, n: q.x > t.x + t.w / 2 ? n + len : n }; } n += len; }
+    const el = document.activeElement, tn = el && el.isContentEditable && el.firstChild;
+    if (tn && best) { const rg = document.createRange(); rg.setStart(tn, Math.min(best.n, tn.length)); const s = getSelection(); s.removeAllRanges(); s.addRange(rg); }
+  }
   if (!srcTipShown) { srcTipShown = true; toast('Enter 확정 · Shift+Enter 줄바꿈 · Esc 취소(원래대로)', 3000); }
+}
+// 길이가 바뀔 때 어느 쪽을 고정할지: 표 칸의 여백과 위아래 줄의 끝을 보고 왼쪽·오른쪽·가운데를 정한다
+function cellAlign(G, c, rec) {
+  const { h, x0, x1, b } = c, mid = b - h * 0.35, e = 0.12 * h + 0.3, near = (a, z) => Math.abs(a - z) < e;
+  let lo = -1, hi = 1e9; for (const v of G.vr) if (splits(v, mid, h, x1, x0)) { if (v.x <= x0 + 0.3 * h && v.x > lo) lo = v.x; if (v.x >= x1 - 0.3 * h && v.x < hi) hi = v.x; }
+  const boxed = lo >= 0 && hi < 1e9 && hi - lo < G.W * 0.95;
+  const all = G.segs.flatMap(s => (s === c.seg ? [] : [s])), minL = Math.min(x0, ...all.map(s => s.x0)), maxR = Math.max(x1, ...all.map(s => s.x1));
+  if (!boxed) { lo = Math.max(lo, minL); hi = Math.min(hi, maxR); }
+  const gl = x0 - lo, gr = hi - x1, cl = boxed ? lo : -1, ch = boxed ? hi : 1e9;
+  const by = all.filter(s => s.x0 > cl - 1 && s.x1 < ch + 1 && s.x0 < x1 && s.x1 > x0 && Math.abs(s.b - b) > 0.5 * h && Math.abs(s.b - b) < 4 * h);
+  const L = by.some(s => near(s.x0, x0)), R = by.some(s => near(s.x1, x1)), Cn = by.some(s => near(s.x0 + s.x1, x0 + x1) && !near(s.x0, x0));
+  if (boxed) {
+    c.al = L && !(R && gr < gl - e) ? 'l' : Math.abs(gl - gr) < Math.max(e, 0.06 * (hi - lo)) ? 'c' : gr < gl * 0.6 ? 'r' : 'l';
+  } else c.al = L ? 'l' : R ? 'r' : Cn || (Math.abs(x0 + x1 - G.W) < 2 * e && x0 - minL > 2 * h) ? 'c' : 'l';
+  c.just = L && R && by.some(s => near(s.x0, x0) && near(s.x1, x1) && s.x1 - s.x0 > 12 * h);
+  // 같은 줄의 옆 글자와 칸 안쪽 여백은 넘지 않는다
+  const pad = boxed ? Math.min(0.3 * h, Math.max(0, gl), Math.max(0, gr)) : 0; lo += pad; hi -= pad;
+  const side = all.filter(s => Math.abs(s.b - b) < 0.8 * h).concat(rec.cells.filter(o => o !== c && Math.abs(o.b - b) < 0.5 * h));
+  for (const s of side) { if (s.x1 <= x0 + 0.1 * h) lo = Math.max(lo, s.x1 + 0.3 * h); if (s.x0 >= x1 - 0.1 * h) hi = Math.min(hi, s.x0 - 0.3 * h); }
+  c.lo = Math.min(lo, x0); c.hi = Math.max(hi, x1);
+}
+// 이미 그려진 쪽 그림에서 바탕색(가장 많은 색, 글자색은 빼고)과 글자색(가장 어두운 색)을 읽는다
+function grab(cv, W, box) {
+  if (!cv) return null;
+  const s = cv.width / W, x = Math.max(0, Math.floor(box.x * s)), y = Math.max(0, Math.floor(box.y * s)), w = Math.min(cv.width - x, Math.ceil(box.w * s) + 1), h = Math.min(cv.height - y, Math.ceil(box.h * s) + 1);
+  if (w < 1 || h < 1) return null;
+  try { return { d: cv.getContext('2d').getImageData(x, y, w, h).data, s, x, y, w, h }; } catch { return null; }
+}
+function pickColor(im, box, avoid) {
+  const r = { bg: '#ffffff', ink: '#000000' }; if (!im) return r;
+  const a0 = Math.max(0, Math.round(box.x * im.s) - im.x), a1 = Math.min(im.w, Math.max(a0 + 1, Math.round((box.x + box.w) * im.s) - im.x)), b0 = Math.min(im.h - 1, Math.max(0, Math.round(box.y * im.s) - im.y)), b1 = Math.min(im.h, Math.max(b0 + 1, Math.round((box.y + box.h) * im.s) - im.y));
+  const n = new Map(), d = im.d; let all = 0;
+  for (let y = b0; y < b1; y++) for (let x = a0; x < a1; x++) { const i = (y * im.w + x) * 4, k = (d[i] >> 3) << 10 | (d[i + 1] >> 3) << 5 | d[i + 2] >> 3, v = n.get(k); all++; if (v) { v[0]++; v[1] += d[i]; v[2] += d[i + 1]; v[3] += d[i + 2]; } else n.set(k, [1, d[i], d[i + 1], d[i + 2]]); }
+  if (!all) return r;
+  const top = [...n.values()].sort((a, b) => b[0] - a[0]).map(v => [v[1] / v[0], v[2] / v[0], v[3] / v[0], v[0]].map(Math.round));
+  const av = avoid ? parseInt(avoid.slice(1), 16) : -1, far = v => av < 0 || Math.max(Math.abs(v[0] - (av >> 16)), Math.abs(v[1] - (av >> 8 & 255)), Math.abs(v[2] - (av & 255))) > 60;
+  const px = v => '#' + v.slice(0, 3).map(q => q.toString(16).padStart(2, '0')).join('');
+  return { bg: px(top.find(far) || top[0]), ink: px(top.filter(v => v[3] >= Math.max(1, all * 0.002)).sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2])[0] || [0, 0, 0]) };
+}
+async function srcTarget(p) {
+  let G; try { G = await pageGlyphs(p); } catch (e) { console.error(e); G = { segs: [], hr: [], vr: [], areas: [], skipped: 0, n: 0, ...{ W: dims(p).w, H: dims(p).h } }; }
+  if (S.editing || pageById(p.id) !== p) return null;
+  // 마스킹에 걸친 줄은 글자를 빼지 않고 그대로 넘겨 beginSrcEdit에서 통째로 거부한다 (남은 글자만 고치면 마스킹 위로 밀려 나올 수 있다)
+  const ws = woRects(p); if (!ws.length) return G;
+  return { ...G, segs: glyphSegs(G.segs.flatMap(s => s.gs).filter(g => !hiddenBox({ x: g.x, y: g.b - g.h * 0.92, w: Math.max(0.1, g.w), h: g.h * 1.2 }, [], ws)).map(g => ({ ...g, dup: g.dup })), G.vr) };
+}
+async function editExistingText(p, q, quiet) {
+  const G = await srcTarget(p); if (!G) return;
+  let hit = null, bd = 1e9;
+  for (const s of G.segs) for (const g of s.gs) {
+    const dx = Math.max(0, g.x - q.x, q.x - g.x - g.w), dy = Math.max(0, g.b - g.h * 0.9 - q.y, q.y - g.b - g.h * 0.25), d = Math.hypot(dx, dy);
+    if (d < bd && d < Math.max(2, 0.35 * g.h)) { bd = d; hit = s; }
+  }
+  if (!hit) { if (!quiet || !G.n) srcMissToast(G); return; }
+  beginSrcEdit(p, G, [[hit]], q);
+}
+function srcMissToast(G) {
+  if (!G.n && !G.skipped) toast('이 쪽은 스캔·사진이라 글자 정보가 없습니다. [텍스트 수정]에서 고칠 부분을 드래그하면 그 자리를 바탕색으로 덮고 바로 새로 쓸 수 있습니다.', 6500);
+  else if (!G.segs.length) toast('이 쪽 글자는 기울어지거나 세로로 쓰였거나 이미 덮여 있어 바로 고칠 수 없습니다. 고칠 부분을 드래그하면 덮고 새로 쓸 수 있습니다.', 5500);
+  else toast('여기에는 고칠 글자가 없습니다. 글자 위를 누르거나, 여러 줄은 드래그해서 고르세요.', 3000);
+}
+// 드래그한 네모(쪽 단위 좌표) 안의 원문 여러 줄을 한 번에 고친다
+async function editTextBlock(p, box) {
+  const G = await srcTarget(p); if (!G) return;
+  const inX = s => s.gs.some(g => !isSp(g) && g.x + g.w * 0.8 > box.x && g.x + g.w * 0.2 < box.x + box.w), y2 = box.y + box.h;
+  let sel = G.segs.filter(s => s.b - s.h * 0.35 > box.y && s.b - s.h * 0.35 < y2 && inX(s));
+  if (!sel.length) sel = G.segs.filter(s => s.b - s.h * 0.92 < y2 && s.b + s.h * 0.28 > box.y && inX(s)).slice(0, 1);
+  if (S.tool !== 'edittext') setTool('edittext');
+  if (!sel.length) { coverAndType(p, box, G); return; }
+  const rows = [];
+  for (const s of sel.sort((a, b) => a.b - b.b)) { const r = rows.find(r => Math.abs(r[0].b - s.b) < Math.min(r[0].h, s.h) * 0.4); if (r) r.push(s); else rows.push([s]); }
+  if (rows.length > 60) { toast('한 번에 고칠 수 있는 줄은 60줄까지입니다. 범위를 줄여 다시 드래그하세요.', 4500); return; }
+  beginSrcEdit(p, G, rows.map(r => r.sort((a, b) => a.x0 - b.x0)), null);
+}
+// 글자 정보가 없는 곳(스캔·사진): 드래그한 자리를 주변 바탕색으로 덮고 바로 입력을 연다
+function coverAndType(p, box, G) {
+  if (box.w < 4 || box.h < 4) return;
+  if (overlapsAny(box, maskRects(p))) { toast('마스킹한 부분과 겹쳐 바로 고칠 수 없습니다.', 4000); return; }
+  const c = pickColor(grab(pageEl(p.id)?.querySelector('.ch canvas'), G.W, box), box), snap = snapshot(), size = box.h < 30 ? Math.max(5, Math.round(box.h * 7) / 10) : S.style.size;
+  const wo = { id: nid('a'), type: 'rect', kind: 'whiteout', fill: c.bg, op: 1, ...box };
+  const a = { id: nid('a'), type: 'text', x: box.x, y: box.h < 30 ? box.y + (box.h - size * LH) / 2 : box.y, text: '', size, color: '#000000', pad: 0 };
+  p.annots.push(wo, a); renderAnnots(p); selectAnnot(p, a); startEdit(p, a, snap, 'new');
+}
+// ---------- 저장: 원본 PDF 안의 같은 글꼴·글자 코드로 쓴다 ----------
+function pageFonts(out, page) {
+  const { PDFName, PDFDict } = PDFLib, N = s => PDFName.of(s), list = [], seen = new Set();
+  const walk = res => {
+    if (!(res instanceof PDFDict) || seen.has(res)) return; seen.add(res);
+    const fd = res.lookup(N('Font')), xo = res.lookup(N('XObject'));
+    if (fd instanceof PDFDict) for (const [, ref] of fd.entries()) { const d = out.context.lookup(ref); if (d instanceof PDFDict && !list.some(v => v.d === d)) list.push({ d, ref }); }
+    if (xo instanceof PDFDict) for (const [, ref] of xo.entries()) { const o = out.context.lookup(ref); if (o && o.dict) walk(o.dict.lookup(N('Resources'))); }
+  };
+  walk(page.node.Resources()); return list;
+}
+function findPdfFont(out, page, t, cache) {
+  if (!cache.list) { cache.list = pageFonts(out, page); cache.hit = new Map(); }
+  const { PDFName, PDFDict, PDFArray, PDFRawStream, decodePDFRawStream } = PDFLib, N = s => PDFName.of(s), F = PFONT.get(t.f);
+  const plain = s => String(s || '').replace(/^\//, '').replace(/#([0-9a-f]{2})/gi, (m, h) => String.fromCharCode(parseInt(h, 16))).replace(/[,_]/g, '-').replace(/\s/g, '');
+  const nameOf = (d, k) => { const v = d && d.lookup(N(k)); return v ? plain(v.asString ? v.asString() : v) : ''; };
+  const cmap = v => { if (v.cm === undefined) { v.cm = ''; const s = v.d.lookup(N('ToUnicode')); try { if (s instanceof PDFRawStream) v.cm = new TextDecoder('latin1').decode(decodePDFRawStream(s).decode()).toLowerCase(); } catch {} } return v.cm; };
+  const key = t.f + '|' + t.c; if (cache.hit.has(key)) return cache.hit.get(key);
+  let c = cache.list.filter(({ d }) => {
+    const sub = nameOf(d, 'Subtype'), t3 = sub === 'Type3'; if (t3 !== !!F.isType3Font) return false;
+    if (t3) { const cp = d.lookup(N('CharProcs')); return cp instanceof PDFDict && Object.keys(F.charProcOperatorList || {}).every(k => cp.has(N(k))); }
+    if ((sub === 'Type0') !== !!F.composite) return false;
+    const df = d.lookup(N('DescendantFonts')), b = df instanceof PDFArray ? df.lookup(0) : d, ds = b.lookup(N('FontDescriptor'));
+    return [nameOf(d, 'BaseFont'), nameOf(b, 'BaseFont'), nameOf(ds, 'FontName')].includes(plain(F.name));
+  });
+  const hx = t.c.toString(16).padStart(F.composite ? 4 : 2, '0');
+  if (c.length > 1) { const m = c.filter(v => cmap(v).includes('<' + hx + '>')); if (m.length) c = m; }
+  let r = null;
+  if (c.length) {
+    const v = c[0], enc = nameOf(v.d, 'Encoding'), two = F.composite && (t.c > 255 || !enc || /Identity|UCS2|UTF16/.test(enc));
+    v.key = v.key || page.node.newFontDictionary('BhO', v.ref); r = { key: v.key, hex: t.c.toString(16).padStart(two ? 4 : 2, '0') };
+  }
+  cache.hit.set(key, r); return r;
+}
+async function saveSrc(out, page, a, map, getFont, cache) {
+  const { PDFOperator: Op, PDFHexString: Hx, PDFNumber: Nm } = PDFLib, P = srcPaint(a), nm = v => Nm.of(Math.round(v * 1e6) / 1e6), op = (n, ...v) => Op.of(n, v);
+  const rg = c => { const k = hexRgb(c); return [nm(k.red), nm(k.green), nm(k.blue)]; };
+  for (const c of P.covers) {
+    const p = map(...P.turn(c.x0, c.y0)), q = map(...P.turn(c.x1, c.y1));
+    page.drawRectangle({ x: Math.min(p[0], q[0]), y: Math.min(p[1], q[1]), width: Math.abs(p[0] - q[0]), height: Math.abs(p[1] - q[1]), color: hexRgb(c.bg) });
+  }
+  // 이어진 글자는 한 묶음(BT~ET)으로 쓴다. 글자마다 나누면 다른 프로그램에서 검색·복사할 때 낱글자로 쪼개진다
+  // 바뀐 글자만 쓰므로, 고친 문장 전체를 ActualText로 달아 다른 프로그램에서도 새 문장으로 검색·복사되게 한다
+  const mark = P.glyphs.some(t => !t.v && !t.iv && !isSp(t));
+  if (mark) page.pushOperators(Op.of('BDC', ['/Span', `<</ActualText ${Hx.fromText(a.text.replace(/\s+/g, ' ').trim())}>>`]));
+  let run = null, rk = ''; const flush = () => { if (run) page.pushOperators(...run, op('ET'), op('Q')); run = null; };
+  for (const t of P.glyphs) {
+    if (t.v || t.iv) continue;
+    const F = t.f && PFONT.get(t.f), o = map(...P.at(t.x, t.b)), e = map(...P.at(t.x + 1, t.b)), n = map(...P.at(t.x, t.b - 1)), sk = t.k || 0;
+    const ex = [e[0] - o[0], e[1] - o[1]], ey = [n[0] - o[0], n[1] - o[1]], col = P.col || t.col;
+    let f = F ? findPdfFont(out, page, t, cache) : null, fs = F && F.isType3Font ? t.h / (F.fontMatrix[3] * 1000) : t.h;
+    if (!f) {
+      if (!krHas(t.kr === 2 ? 2 : 1, t.u)) {
+        // 나눔고딕에도 없는 글자(한자·일부 기호)는 화면에 보인 모양 그대로 그림으로 넣는다
+        if (isSp(t)) continue;
+        flush(); const c = document.createElement('canvas'), Z = 8; c.width = Math.ceil((t.w + t.h) * Z * P.k); c.height = Math.ceil(t.h * 1.6 * Z * P.k);
+        const g = c.getContext('2d'); g.fillStyle = col; g.translate(t.h / 2 * Z * P.k, t.h * 1.2 * Z * P.k); g.scale(t.h * Z * P.k * t.sx / 100, t.h * Z * P.k / 100); g.font = krCss(t); g.fillText(t.u, 0, 0);
+        const im = await out.embedPng(c.toDataURL('image/png')), at = map(...P.at(t.x - t.h / 2, t.b + t.h * 0.4));
+        page.drawImage(im, { x: at[0], y: at[1], width: c.width / Z, height: c.height / Z, rotate: degrees(Math.atan2(ex[1], ex[0]) * 180 / Math.PI) }); continue;
+      }
+      const k = t.kr === 2 ? 'mj' : 'kr', font = k === 'mj' ? await (out.mj = out.mj || out.embedFont(MJ.bytes, { subset: false })) : await getFont();
+      cache[k] = cache[k] || page.node.newFontDictionary('BhK', font.ref); fs = t.h;
+      f = { key: cache[k], hex: font.encodeText(t.u).asString() };
+    }
+    const k = [f.key, fs, col, t.bd || 0].join('|');
+    if (!run || rk !== k) { flush(); rk = k; run = [op('q'), op('BT'), op('Tf', f.key, nm(fs)), op('rg', ...rg(col))]; if (t.bd) run.push(op('RG', ...rg(col)), op('w', nm(t.bd * P.k)), op('Tr', nm(2))); }
+    for (const d of [[0, 0], ...(t.dup || [])]) {
+      const z = d[0] || d[1] ? map(...P.at(t.x + d[0], t.b + d[1])) : o;
+      run.push(op('Tm', nm(ex[0] * t.sx), nm(ex[1] * t.sx), nm(ey[0] + sk * ex[0]), nm(ey[1] + sk * ex[1]), nm(z[0]), nm(z[1])), op('Tj', Hx.of(f.hex)));
+    }
+  }
+  flush(); if (mark) page.pushOperators(op('EMC'));
 }
 let srcTipShown = false, srcNoticeShown = false;
 function noticeSrcLimit() {
   if (srcNoticeShown) return; srcNoticeShown = true;
-  setTimeout(() => toast('알림: 고친 줄의 원래 글자는 흰 상자 아래에 남아, 저장한 PDF에서도 복사·검색될 수 있습니다. 주민번호·계좌 등 개인정보는 [마스킹]으로 가리고 저장할 때 [확인]을 눌러 완전히 지우세요. 원본을 보존하려면 [다른 이름으로 저장]으로 새 파일에 저장하세요.', 10000), 400);
+  setTimeout(() => toast('알림: 고친 글자의 원래 글자는 덮개 아래에 남아, 저장한 PDF에서도 복사·검색될 수 있습니다. 주민번호·계좌 등 개인정보는 [마스킹]으로 가리고 저장할 때 [확인]을 눌러 완전히 지우세요. 원본을 보존하려면 [다른 이름으로 저장]으로 새 파일에 저장하세요.', 10000), 400);
 }
-function placeCaret(p, q) {
-  const el = document.activeElement; const pe = pageEl(p.id);
-  if (!el || !el.isContentEditable || !pe) return;
-  const r = pe.querySelector('.ov').getBoundingClientRect();
-  const cx = r.left + q.x * S.zoom, cy = r.top + q.y * S.zoom;
-  let rg = null;
-  try {
-    if (document.caretRangeFromPoint) rg = document.caretRangeFromPoint(cx, cy);
-    else if (document.caretPositionFromPoint) { const cp = document.caretPositionFromPoint(cx, cy); if (cp) { rg = document.createRange(); rg.setStart(cp.offsetNode, cp.offset); } }
-  } catch { rg = null; }
-  if (rg && el.contains(rg.startContainer)) { rg.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(rg); }
-}
-// 드래그한 네모(쪽 단위 좌표) 안의 원문 여러 줄을 한 번에 고친다
-async function editTextBlock(p, box) {
-  let items; try { items = await getTextItems(p); } catch (e) { console.error(e); items = []; }
-  items = uncoveredItems(p, items);
-  const sel = items.filter(it => it.str.trim() && it.x < box.x + box.w && it.x + it.w > box.x && it.base - it.h * 0.92 < box.y + box.h && it.base + it.h * 0.28 > box.y);
-  if (!sel.length) { srcMissToast(p, items); return; }
-  sel.sort((a, b) => a.base - b.base);
-  const lines = [];
-  for (const it of sel) {
-    const ln = lines.find(l => Math.abs(l.base - it.base) < Math.min(l.h, it.h) * 0.4);
-    if (ln) ln.items.push(it); else lines.push({ base: it.base, h: it.h, items: [it] });
-  }
-  if (lines.length > 60) { toast('한 번에 고칠 수 있는 줄은 60줄까지입니다. 범위를 줄여 다시 드래그하세요.', 4500); return; }
-  lines.sort((a, b) => a.base - b.base);
-  if (S.tool !== 'edittext') setTool('edittext');
-  beginSrcEdit(p, lines.map(l => l.items.sort((a, b) => a.x - b.x)), null, null);
-}
-
 // ---------- PDF 원문 글자 선택 층 (복사용, 투명 글자) ----------
 const rawTextCache = new Map(), layerCache = new Map();
 function rawText(p) {
@@ -1819,6 +2380,7 @@ function rotatePages(ids, delta) {
       const box = a.type === 'text' ? { x: a.x, y: a.y, ...textBox(a) } : { x: a.x, y: a.y, w: a.w, h: a.h };
       const nb = delta > 0 ? rotateBoxCW(box, H) : rotateBoxCCW(box, W);
       if (a.type === 'rect') Object.assign(a, nb);
+      else if (a.src) { a.x = nb.x; a.y = nb.y; a.rot = (((a.rot || 0) + delta) % 360 + 360) % 360; }
       else { const cx = nb.x + nb.w / 2, cy = nb.y + nb.h / 2; a.x = cx - box.w / 2; a.y = cy - box.h / 2; }
     }
     p.rot = ((p.rot + delta) % 360 + 360) % 360;
@@ -2162,7 +2724,7 @@ $('#spClose').onclick = () => { $('#q').value = ''; doSearch(''); };
 
 // ---------- export ----------
 async function buildPdf(list, raster = new Set(), prog = () => {}) {
-  await FONT.ready;
+  await FONT.ready; if (MJ.pr) await MJ.pr;
   const out = await PDFDocument.create();
   out.registerFontkit(fontkit);
   let font = null;
@@ -2195,9 +2757,10 @@ async function buildPdf(list, raster = new Set(), prog = () => {}) {
       const RS = 2.5;
       const c = await renderCanvas(p, RS); const g = c.getContext('2d');
       for (const a of p.annots) if (a.type === 'rect' && (a.kind === 'mask' || a.kind === 'whiteout')) { g.fillStyle = a.fill; g.fillRect(a.x * RS - 1, a.y * RS - 1, a.w * RS + 2, a.h * RS + 2); }
+        else if (a.src) drawSrc(g, a, RS, 0, 0);
       const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
       const jpg = await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
-      page = out.addPage([W, H]); page.drawImage(jpg, { x: 0, y: 0, width: W, height: H });
+      page = out.addPage([W, H]); page.flat = true; page.drawImage(jpg, { x: 0, y: 0, width: W, height: H });
       map = (x, y) => [x, H - y]; angle = 0;
     }
     if (p.annots.length) await drawAnnots(out, page, p, map, angle, getFont, imgCache);
@@ -2210,6 +2773,7 @@ async function drawAnnots(out, page, p, map, angle, getFont, imgCache) {
     const en = out.context.register(out.context.contentStream([popGraphicsState()]));
     page.node.wrapContentStreams(st, en);
   } catch (e) { console.warn(e); }
+  const srcFonts = {};
   const rectOf = (x, y, w, h) => { const [ax, ay] = map(x, y), [bx, by] = map(x + w, y + h); return { x: Math.min(ax, bx), y: Math.min(ay, by), width: Math.abs(bx - ax), height: Math.abs(by - ay) }; };
   for (const a of p.annots) {
     if (a.type === 'rect') {
@@ -2218,6 +2782,8 @@ async function drawAnnots(out, page, p, map, angle, getFont, imgCache) {
       if (a.stroke) { o.borderColor = hexRgb(a.stroke); o.borderWidth = a.sw || 1.5; }
       if (a.kind === 'circle') page.drawEllipse({ ...o, x: o.x + o.width / 2, y: o.y + o.height / 2, xScale: o.width / 2, yScale: o.height / 2 });
       else page.drawRectangle(o);
+    } else if (a.src) {
+      if (!page.flat) await saveSrc(out, page, a, map, getFont, srcFonts);
     } else if (a.type === 'text') {
       if (!a.text) continue;
       const font = await getFont(); const col = hexRgb(a.color); const pad = a.pad || 0; const lr = lhOf(a); const lh = a.size * lr;
@@ -2716,7 +3282,7 @@ if ('launchQueue' in window) {
 if (!EMBED && !ANDROID && location.protocol === 'https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn(e));
 
 // ---------- 업데이트 ----------
-const APP_VERSION = '2026.12.23-1050';
+const APP_VERSION = '2026.12.24-1304';
 $('#stVer').textContent = 'v' + APP_VERSION + ' · 업데이트 확인';
 $('#verNow').textContent = 'v' + APP_VERSION;
 let lastUpdCheck = 0, updDismissed = '';
