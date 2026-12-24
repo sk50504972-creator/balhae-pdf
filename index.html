@@ -1164,7 +1164,7 @@ const RECT_KINDS = {
 const HINTS = {
   select: '글자·네모·도장을 끌어서 옮기고, 모서리 점으로 크기를 바꿉니다. PDF 글자는 드래그로 골라 Ctrl+C로 복사하고, 더블클릭하면 바로 고칩니다.',
   text: '글자를 넣을 곳을 클릭하고 입력하세요. Enter는 줄바꿈, Esc 또는 바깥 클릭으로 끝냅니다.',
-  edittext: 'PDF 글자를 클릭하면 그 줄을, 드래그하면 여러 줄을 바로 고칩니다. Enter 확정 · Shift+Enter 줄바꿈 · Esc 취소. 원래 글자는 덮개 아래 남으니 개인정보는 [마스킹]을 쓰세요. (스캔 문서는 고칠 부분을 드래그하면 덮고 새로 씁니다)',
+  edittext: 'PDF 글자를 클릭하면 그 줄을, 드래그하면 여러 줄을 바로 고칩니다. Enter 확정 · Shift+Enter 줄바꿈 · Esc 취소. 원래 글자가 파일에 남을 수 있으니 개인정보는 [마스킹]을 쓰세요. (스캔 문서는 고칠 부분을 드래그하면 덮고 새로 씁니다)',
   whiteout: '지울 부분을 드래그하세요. 흰색으로 덮입니다.',
   mask: '가릴 부분(주민번호·계좌 등)을 드래그하세요. 저장할 때 아래 글자까지 완전히 지울 수 있습니다.',
   highlight: '강조할 부분을 드래그하세요.',
@@ -1275,7 +1275,7 @@ $('#pages').addEventListener('dblclick', e => {
     return;
   }
   // [선택] 상태에서 PDF 원문 글자를 더블클릭하면 그 줄을 바로 고친다
-  if (S.tool !== 'select') return;
+  if (S.tool !== 'select' || e.target.closest('.an')) return;
   const p = pageById(pe.dataset.id); if (!p) return;
   const r = pe.querySelector('.ov').getBoundingClientRect();
   const q = { x: (e.clientX - r.left) / S.zoom, y: (e.clientY - r.top) / S.zoom };
@@ -1411,11 +1411,21 @@ function pageGlyphs(p) {
   if (!pr) { pr = readGlyphs(p); pr.catch(() => glyphCache.delete(key)); lruSet(glyphCache, key, pr, 30); }
   return pr;
 }
+// 바탕이 비치는 그림인가 (투명 직인). pdf.js는 그림을 비트맵이나 RGBA 자료로 준다
+function seeThru(im) {
+  if (!im) return false; if (im.see !== undefined) return im.see;
+  let r = im.kind === 3;
+  if (im.bitmap) try {
+    const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = c.height = 32; g.drawImage(im.bitmap, 0, 0, 32, 32);
+    const d = g.getImageData(0, 0, 32, 32).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] < 128) n++; r = n > 100;
+  } catch { r = false; }
+  return im.see = r;
+}
 async function readGlyphs(p) {
   const pg = await S.sources.get(p.src).pdf.getPage(p.idx + 1);
   const ol = await pg.getOperatorList(), O = pdfjsLib.OPS;
   const { w: W, h: H } = dims(p);
-  const gs = [], vr = [], hr = [], areas = []; let skipped = 0, anno = 0;
+  const gs = [], vr = [], hr = [], areas = [], ops = [], over = []; let skipped = 0, anno = 0, form = 0;
   let s = { m: pg.getViewport({ scale: 1, rotation: rotT(p) }).transform, f: null, F: null, fs: 0, cs: 0, ws: 0, hs: 1, ld: 0, rise: 0, tr: 0, col: '#000000', lw: 1, ca: 1 };
   const st = []; let tm = [1, 0, 0, 1, 0, 0], lx = 0, ly = 0, x = 0, y = 0, path = [];
   const move = (dx, dy) => { x = lx += dx; y = ly += dy; };
@@ -1426,11 +1436,13 @@ async function readGlyphs(p) {
   };
   const show = arr => {
     const F = s.F, t3 = !!(F && F.isType3Font), fm = (F && F.fontMatrix) || [0.001, 0, 0, 0.001]; let xx = 0;
+    const rec = anno || form ? null : { c: [], w: [], s: [], f: s.f, cl: s.cl }, no = ops.length; if (rec) ops.push(rec); // 저장할 때 실제 스트림과 맞춰 볼 연산자별 기록
     for (const g of arr) {
       if (typeof g === 'number') { xx -= g * s.fs / 1000; continue; }
       if (!g) continue;
       const M = mulM(mulM(s.m, tm), [1, 0, 0, 1, x + xx * s.hs, y + s.rise]);
       const em = g.width * fm[0], sp = s.cs + (g.isSpace ? s.ws : 0), adv = em * s.fs + sp;
+      if (rec) { rec.c.push(g.originalCharCode); rec.w.push(em); rec.s.push(g.isSpace ? 1 : 0); }
       const up = -M[3] * s.fs, rt = M[0] * s.fs * s.hs, slant = M[2] * s.fs;
       if (!anno && F && !F.vertical) {
         if (up > 0.5 && rt > 0 && Math.abs(M[1] * s.fs) < 0.02 * rt + 0.01 && Math.abs(slant) < 0.6 * up) {
@@ -1438,6 +1450,7 @@ async function readGlyphs(p) {
           let u = (g.unicode || '').replace(/[\u00a0\u3000]/g, ' ').replace(/[\u0000-\u001f\u200b\ufeff]/g, '');
           if (!u) u = g.isSpace ? ' ' : '\ufffd';
           const t = { u, x: M[4], b: M[5], w: em * rt, a: adv * s.hs * M[0], h, sx: rt / up, k: slant / up, f: s.f, c: g.originalCharCode, g: g.fontChar, id: g.operatorListId, col: s.col };
+          if (rec) t.o = [no, rec.c.length - 1];
           if (s.tr === 1 || s.tr === 2) t.bd = Math.max(0.05, s.lw * Math.hypot(s.m[0], s.m[1]));
           if (s.tr === 3 || s.tr === 7) t.iv = 1;
           gs.push(t);
@@ -1448,11 +1461,22 @@ async function readGlyphs(p) {
     }
     x += xx * s.hs;
   };
+  const bbox = P => [Math.min(...P.map(v => v[0])), Math.min(...P.map(v => v[1])), Math.max(...P.map(v => v[0])), Math.max(...P.map(v => v[1]))];
+  const onto = q => q.map(([a, b]) => [s.m[0] * a + s.m[2] * b + s.m[4], s.m[1] * a + s.m[3] * b + s.m[5]]);
+  // over: 글자보다 나중에 칠해 글자를 가릴 수 있는 면 (n = 그때까지의 글자 연산자 수)
+  const hide = b => { if (!anno && s.ca >= 0.5 && b[2] - b[0] > 2.5 && b[3] - b[1] > 2.5) over.push({ x0: b[0], y0: b[1], x1: b[2], y1: b[3], n: ops.length }); };
+  // 자르기 영역. 네모 하나가 아니면 안전하게 빈 영역으로 본다
+  const clip = () => {
+    const P = path.length === 1 ? onto(path[0]) : [], b = P.length > 3 ? bbox(P) : null, o = s.cl || [-1e9, -1e9, 1e9, 1e9];
+    const ok = b && P.every(([x, y]) => Math.min(x - b[0], b[2] - x) < 0.05 && Math.min(y - b[1], b[3] - y) < 0.05);
+    s.cl = ok ? [Math.max(o[0], b[0]), Math.max(o[1], b[1]), Math.min(o[2], b[2]), Math.min(o[3], b[3])] : [0, 0, 0, 0];
+  };
   const paint = (fill, stroke) => {
     for (const q of path) {
       const P = q.map(([a, b]) => [s.m[0] * a + s.m[2] * b + s.m[4], s.m[1] * a + s.m[3] * b + s.m[5]]);
       const xs = P.map(v => v[0]), ys = P.map(v => v[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
       const rect = P.every(([a, b]) => (Math.min(a - x0, x1 - a) < 0.05) && (Math.min(b - y0, y1 - b) < 0.05));
+      if (fill) hide([x0, y0, x1, y1]);
       if (fill && rect) {
         if (x1 - x0 <= 2.5) vr.push({ x: (x0 + x1) / 2, y0, y1 });
         if (y1 - y0 <= 2.5) hr.push({ x0, x1, y0, y1 });
@@ -1479,10 +1503,10 @@ async function readGlyphs(p) {
     switch (ol.fnArray[i]) {
       case O.save: case O.paintFormXObjectBegin: case O.beginGroup:
         st.push({ ...s });
-        if (ol.fnArray[i] === O.paintFormXObjectBegin && a[0]) s.m = mulM(s.m, a[0]);
+        if (ol.fnArray[i] === O.paintFormXObjectBegin) { form++; if (a[0]) s.m = mulM(s.m, a[0]); }
         if (ol.fnArray[i] === O.beginGroup && a[0] && a[0].matrix) s.m = mulM(s.m, a[0].matrix);
         break;
-      case O.restore: case O.paintFormXObjectEnd: case O.endGroup: if (st.length) s = st.pop(); break;
+      case O.restore: case O.paintFormXObjectEnd: case O.endGroup: if (ol.fnArray[i] === O.paintFormXObjectEnd) form--; if (st.length) s = st.pop(); break;
       case O.beginAnnotation: anno++; break;
       case O.endAnnotation: anno--; break;
       case O.transform: s.m = mulM(s.m, a); break;
@@ -1520,9 +1544,18 @@ async function readGlyphs(p) {
       case O.stroke: case O.closeStroke: paint(0, 1); break;
       case O.fillStroke: case O.eoFillStroke: case O.closeFillStroke: case O.closeEOFillStroke: paint(1, 1); break;
       case O.endPath: path = []; break;
+      case O.clip: case O.eoClip: clip(); break;
+      case O.shadingFill: hide(s.cl || [0, 0, W, H]); break;
+      case O.paintImageXObject: case O.paintInlineImageXObject: case O.paintImageXObjectRepeat: case O.paintInlineImageXObjectGroup: {
+        // 투명한 부분이 있는 그림(직인)은 원래처럼 글자가 비치므로 가리는 것으로 보지 않는다
+        // 그림은 늦게 도착할 수 있어 기다린다. 1.5초 안에 안 오면 가리는 것으로 본다
+        const im = typeof a[0] === 'string' ? await new Promise(r => { const z = setTimeout(r, 1500); try { (a[0].startsWith('g_') ? pg.commonObjs : pg.objs).get(a[0], v => { clearTimeout(z); r(v); }); } catch { clearTimeout(z); r(null); } }) : a[0];
+        if (!seeThru(im)) hide(ol.fnArray[i] === O.paintImageXObject || ol.fnArray[i] === O.paintInlineImageXObject ? bbox(onto([[0, 0], [1, 0], [1, 1], [0, 1]])) : [0, 0, W, H]);
+        break;
+      }
     }
   }
-  return { segs: glyphSegs(gs, vr), hr, vr, areas, W, H, skipped, n: gs.length };
+  return { segs: glyphSegs(gs, vr), hr, vr, areas, ops, over, W, H, skipped, n: gs.length };
 }
 // 세로선이 그 글자 높이에서 칸을 가르는지. 글자 끝(l) 또는 시작(r)에 딱 붙은 면의 가장자리는 칸이 아니라 형광으로 본다
 const splits = (v, mid, h, l, r) => v.y0 < mid && v.y1 > mid && !(v.e && (v.y1 - v.y0 < 1.6 * h || Math.abs(v.x - l) < 0.15 * h || Math.abs(v.x - r) < 0.15 * h));
@@ -1546,10 +1579,10 @@ function glyphSegs(gs, vr) {
       const q = cur && cur[cur.length - 1];
       if (q) {
         // 굵게 보이려고 같은 글자를 조금 비켜 겹쳐 찍은 것은 한 글자로 본다
-        const d = cur.slice(-3).find(o => o.u === g.u && !isSp(g) && Math.abs(o.x - g.x) < 0.15 * g.h && Math.abs(o.b - g.b) < 0.15 * g.h);
-        if (d) { (d.dup = d.dup || []).push([g.x - d.x, g.b - d.b]); continue; }
+        const d = cur.slice(-3).find(o => o.u === g.u && !isSp(g) && Math.abs(o.x - g.x) < Math.min(0.15 * g.h, 0.3 * g.w) && Math.abs(o.b - g.b) < 0.15 * g.h);
+        if (d) { (d.dup = d.dup || []).push([g.x - d.x, g.b - d.b]); (d.drs = d.drs || []).push(g.o); continue; }
         const gap = g.x - (q.x + Math.max(q.w, q.a)), mid = g.b - g.h * 0.35;
-        if (gap > g.h * 1.2 || (gap > -0.3 * g.h && vr.some(v => v.x > q.x + q.w * 0.6 && v.x < g.x + g.w * 0.4 && splits(v, mid, g.h, q.x + q.w, g.x)))) end();
+        if (gap > g.h * 1.2 || (gap > -0.3 * g.h && vr.some(v => (!v.e || gap > 0.3 * g.h) && v.x > q.x + q.w * 0.6 && v.x < g.x + g.w * 0.4 && splits(v, mid, g.h, q.x + q.w, g.x)))) end();
       }
       (cur = cur || []).push(g);
     }
@@ -1684,7 +1717,7 @@ function srcLayout(rec, text) {
         if (q.t) { g = { ...q.t, ti: q.ti }; if (prev && prev.ti === q.ti - 1) pen = prev.x + q.t.x - T[prev.ti].x; g.dy = q.t.b - rec.lines[q.t.ln].b; }
         else {
           const s = q.st, hit = fontGlyph(rec, s, q.ch), sp = s.v || isSp(s) ? 0 : s.n - s.w;
-          g = { u: q.ch, h: s.h, sx: s.sx, k: s.k, col: s.col, dy: s.b - rec.lines[s.ln].b };
+          g = { u: q.ch, h: s.h, sx: s.sx, k: s.k, col: s.col, dy: s.b - rec.lines[s.ln].b, st: s };
           if (hit) { Object.assign(g, { f: hit.f, c: hit.c, g: hit.g, id: hit.id, w: hit.em * s.h * s.sx }); if (s.bd) g.bd = s.bd; if (s.dup) g.dup = s.dup; }
           else {
             // 원본 글꼴에 없는 글자: 나눔고딕을 원문 글자 폭에 맞춰 쓴다
@@ -1715,6 +1748,7 @@ function srcLayout(rec, text) {
       }
       for (const g of row) {
         if (g.ti !== undefined) { const t = T[g.ti]; if (Math.abs(g.x - t.x) < 0.02 && Math.abs(g.b - t.b) < 0.02 && g.sx === t.sx) { g.x = t.x; g.b = t.b; g.still = 1; still.add(g.ti); } }
+        if (g.iv && !g.still && !isSp(g)) { g.kr = 1; delete g.f; delete g.iv; inkCtx.font = krCss(g); g.sx = g.w / g.h / (inkCtx.measureText(g.u).width / 100); }
         if (g.off) { g.x += g.off; delete g.off; }
         out.push(g);
       }
@@ -1761,7 +1795,7 @@ function srcPaint(a) {
   const rec = SRC.get(a.src), L = srcLayout(rec, a.text), turn = srcTurn(rec, a), o = turn.box(rec.box), k = a.size / rec.size;
   const dx = a.x - o.x, dy = a.y - o.y, col = a.color !== rec.color ? a.color : null, all = Math.abs(dx) + Math.abs(dy) > 0.02 || k !== 1 || !!col;
   const at = (x, y) => { const p = turn(rec.box.x + (x - rec.box.x) * k, rec.box.y + (y - rec.box.y) * k); return [p[0] + dx, p[1] + dy]; };
-  return { covers: all ? L.all : L.part, glyphs: L.glyphs.filter(g => all || !g.still), turn, at, col, k };
+  return { covers: all ? L.all : L.part, glyphs: L.glyphs.filter(g => all || !g.still), all, turn, at, col, k };
 }
 // 캔버스에 그린다. m = 쪽 좌표 -> 픽셀 (배율 s, 원점 ox, oy)
 function drawSrc(g, a, s, ox, oy, coversOnly) {
@@ -1829,7 +1863,7 @@ function beginSrcEdit(p, G, rows, q) {
     toast('마스킹한 부분과 겹쳐 바로 고칠 수 없습니다. 마스킹을 피해 범위를 줄이거나 [텍스트 추가]를 쓰세요.', 5000); return;
   }
   if (segs.some(s => s.gs.some(g => serif(PFONT.get(g.f))))) loadMJ();
-  const rec = { W: G.W, H: G.H, toks: [], lines: [], cells: [], size, r: LH, fonts: new Set(segs.flatMap(s => s.gs.map(g => g.f))) };
+  const rec = { W: G.W, H: G.H, ops: G.ops, over: G.over, toks: [], lines: [], cells: [], size, r: LH, fonts: new Set(segs.flatMap(s => s.gs.map(g => g.f))) };
   for (const s of G.segs) for (const g of s.gs) if (PFONT.get(g.f)?.isType3Font) rec.fonts.add(g.f);
   const sep = u => rec.toks.push({ u, s: 1 });
   rows.forEach((row, ln) => {
@@ -1991,25 +2025,34 @@ function findPdfFont(out, page, t, cache) {
   }
   cache.hit.set(key, r); return r;
 }
-async function saveSrc(out, page, a, map, getFont, cache) {
+// 내장 글꼴(나눔고딕·나눔명조)의 글자. 거기에도 없으면 null
+async function krFont(out, page, t, getFont, cache) {
+  if (!krHas(t.kr === 2 ? 2 : 1, t.u)) return null;
+  const k = t.kr === 2 ? 'mj' : 'kr', font = k === 'mj' ? await (out.mj = out.mj || out.embedFont(MJ.bytes, { subset: false })) : await getFont();
+  cache[k] = cache[k] || page.node.newFontDictionary('BhK', font.ref);
+  return { key: cache[k], hex: font.encodeText(t.u).asString() };
+}
+// 끝에 덧그린다. done이 있으면 옛 글자는 이미 스트림에서 뺐으므로 덮개 없이 남은 글자만 그린다
+async function saveSrc(out, page, a, map, getFont, cache, done) {
   const { PDFOperator: Op, PDFHexString: Hx, PDFNumber: Nm } = PDFLib, P = srcPaint(a), nm = v => Nm.of(Math.round(v * 1e6) / 1e6), op = (n, ...v) => Op.of(n, v);
   const rg = c => { const k = hexRgb(c); return [nm(k.red), nm(k.green), nm(k.blue)]; };
-  for (const c of P.covers) {
+  if (!done || done.cover) for (const c of P.covers) {
     const p = map(...P.turn(c.x0, c.y0)), q = map(...P.turn(c.x1, c.y1));
     page.drawRectangle({ x: Math.min(p[0], q[0]), y: Math.min(p[1], q[1]), width: Math.abs(p[0] - q[0]), height: Math.abs(p[1] - q[1]), color: hexRgb(c.bg) });
   }
   // 이어진 글자는 한 묶음(BT~ET)으로 쓴다. 글자마다 나누면 다른 프로그램에서 검색·복사할 때 낱글자로 쪼개진다
   // 바뀐 글자만 쓰므로, 고친 문장 전체를 ActualText로 달아 다른 프로그램에서도 새 문장으로 검색·복사되게 한다
-  const mark = P.glyphs.some(t => !t.v && !t.iv && !isSp(t));
-  if (mark) page.pushOperators(Op.of('BDC', ['/Span', `<</ActualText ${Hx.fromText(a.text.replace(/\s+/g, ' ').trim())}>>`]));
+  const gl = done && done.late ? P.glyphs.filter(g => done.late.has(g)) : P.glyphs, mark = gl.some(t => !t.v && !t.iv && !isSp(t));
+  if (mark) page.pushOperators(Op.of('BDC', ['/Span', `<</ActualText ${Hx.fromText((done && !P.all ? gl.map(g => g.u).join('') : a.text).replace(/\s+/g, ' ').trim())}>>`]));
   let run = null, rk = ''; const flush = () => { if (run) page.pushOperators(...run, op('ET'), op('Q')); run = null; };
-  for (const t of P.glyphs) {
+  for (const t of gl) {
     if (t.v || t.iv) continue;
     const F = t.f && PFONT.get(t.f), o = map(...P.at(t.x, t.b)), e = map(...P.at(t.x + 1, t.b)), n = map(...P.at(t.x, t.b - 1)), sk = t.k || 0;
     const ex = [e[0] - o[0], e[1] - o[1]], ey = [n[0] - o[0], n[1] - o[1]], col = P.col || t.col;
     let f = F ? findPdfFont(out, page, t, cache) : null, fs = F && F.isType3Font ? t.h / (F.fontMatrix[3] * 1000) : t.h;
     if (!f) {
-      if (!krHas(t.kr === 2 ? 2 : 1, t.u)) {
+      f = await krFont(out, page, t, getFont, cache); fs = t.h;
+      if (!f) {
         // 나눔고딕에도 없는 글자(한자·일부 기호)는 화면에 보인 모양 그대로 그림으로 넣는다
         if (isSp(t)) continue;
         flush(); const c = document.createElement('canvas'), Z = 8; c.width = Math.ceil((t.w + t.h) * Z * P.k); c.height = Math.ceil(t.h * 1.6 * Z * P.k);
@@ -2017,9 +2060,6 @@ async function saveSrc(out, page, a, map, getFont, cache) {
         const im = await out.embedPng(c.toDataURL('image/png')), at = map(...P.at(t.x - t.h / 2, t.b + t.h * 0.4));
         page.drawImage(im, { x: at[0], y: at[1], width: c.width / Z, height: c.height / Z, rotate: degrees(Math.atan2(ex[1], ex[0]) * 180 / Math.PI) }); continue;
       }
-      const k = t.kr === 2 ? 'mj' : 'kr', font = k === 'mj' ? await (out.mj = out.mj || out.embedFont(MJ.bytes, { subset: false })) : await getFont();
-      cache[k] = cache[k] || page.node.newFontDictionary('BhK', font.ref); fs = t.h;
-      f = { key: cache[k], hex: font.encodeText(t.u).asString() };
     }
     const k = [f.key, fs, col, t.bd || 0].join('|');
     if (!run || rk !== k) { flush(); rk = k; run = [op('q'), op('BT'), op('Tf', f.key, nm(fs)), op('rg', ...rg(col))]; if (t.bd) run.push(op('RG', ...rg(col)), op('w', nm(t.bd * P.k)), op('Tr', nm(2))); }
@@ -2030,10 +2070,232 @@ async function saveSrc(out, page, a, map, getFont, cache) {
   }
   flush(); if (mark) page.pushOperators(op('EMC'));
 }
+
+// ---------- 저장: 쪽 내용 스트림에서 그 줄의 글자 연산자를 직접 고친다 ----------
+// pdf.js가 읽은 글자와 실제 스트림을 연산자 개수·글자 코드·쪽 좌표로 맞춰 보고, 하나라도 어긋나면 그 줄만 덮개 방식(saveSrc)으로 물러난다.
+class Back extends Error {}
+const srcStat = { inplace: 0, late: 0, redraw: 0, back: [], why: {} }; // 저장 한 번의 집계 (시험·점검용)
+const csNum = v => { const s = v.toFixed(6).replace(/\.?0+$/, ''); return s === '-0' ? '0' : s; };
+function csParse(s) {
+  const ops = [], reg = /[^\x00\t\n\f\r ()<>\[\]{}\/%]*/y, sp = /(?:[\x00\t\n\f\r ]+|%[^\r\n]*)*/y; let i = 0, args = [], a0 = -1;
+  const skip = () => { sp.lastIndex = i; sp.test(s); i = sp.lastIndex; };
+  const word = () => { reg.lastIndex = i; const w = reg.exec(s)[0]; i += w.length; return w; };
+  const val = () => {
+    skip(); const a = i, c = s[i]; if (c === undefined) return null;
+    if (c === '(') {
+      let d = 1, r = ''; i++;
+      while (d) {
+        const ch = s[i++]; if (ch === undefined) throw new Back('스트림 문법');
+        if (ch === '\\') {
+          const e = s[i++]; if (e >= '0' && e <= '7') { let o = e; while (o.length < 3 && s[i] >= '0' && s[i] <= '7') o += s[i++]; r += String.fromCharCode(parseInt(o, 8) & 255); }
+          else if (e === '\r') { if (s[i] === '\n') i++; } else if (e !== '\n') r += { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f' }[e] || e;
+        } else if (ch === '\r') { if (s[i] === '\n') i++; r += '\n'; }
+        else { if (ch === '(') d++; else if (ch === ')') d--; if (d) r += ch; }
+      }
+      return { s: r, a, b: i };
+    }
+    if (c === '<' && s[i + 1] !== '<') {
+      const e = s.indexOf('>', i); if (e < 0) throw new Back('스트림 문법');
+      let h = s.slice(i + 1, e).replace(/[^0-9a-fA-F]/g, ''), r = ''; if (h.length % 2) h += '0'; for (let k = 0; k < h.length; k += 2) r += String.fromCharCode(parseInt(h.substr(k, 2), 16));
+      i = e + 1; return { s: r, a, b: i };
+    }
+    if (c === '<' || c === '[') {
+      const end = c === '<' ? '>>' : ']', r = []; i += end.length;
+      for (;;) { skip(); if (s.startsWith(end, i)) { i += end.length; break; } const v = val(); if (!v) throw new Back('스트림 문법'); r.push(v); }
+      return { [c === '<' ? 'd' : 'r']: r, a, b: i };
+    }
+    if (c === '/') { i++; word(); return { n: s.slice(a, i), a, b: i }; }
+    const w = word(); if (!w) throw new Back('스트림 문법');
+    return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(w) ? { v: +w, a, b: i } : /^(true|false|null)$/.test(w) ? { a, b: i } : { w, a, b: i };
+  };
+  for (let v; (v = val());) {
+    if (a0 < 0) a0 = v.a;
+    if (v.w === undefined) { args.push(v); continue; }
+    if (v.w === 'BI') {
+      while ((v = val()) && v.w !== 'ID'); if (!v) throw new Back('인라인 이미지');
+      const re = /[\x00\t\n\f\r ]EI(?=[\x00\t\n\f\r ]|$)/g; re.lastIndex = i; let m; while ((m = re.exec(s)) && /[^\t\n\f\r\x20-\x7e]/.test(s.substr(m.index + 3, 12)));
+      if (!m) throw new Back('인라인 이미지'); i = m.index + 3; v.w = 'BI';
+    }
+    ops.push({ op: v.w, args, a: a0, b: i }); args = []; a0 = -1;
+  }
+  return ops;
+}
+// 스트림을 따라가며 글자 연산자마다 그때의 상태와 글자별 자리를 적는다. R = readGlyphs가 적은 연산자별 {c 코드, w 폭, s 공백, f 글꼴}
+function csShows(s, ops, R, res) {
+  const { PDFName, PDFDict } = PDFLib, sub = (k, n) => { const d = res && res.lookup(PDFName.of(k)), v = d instanceof PDFDict && d.lookup(PDFName.of(n.slice(1))); return v instanceof PDFDict ? v : null; };
+  const shows = [], stack = [], mc = []; let tlm = [1, 0, 0, 1, 0, 0], x = 0;
+  let g = { ctm: [1, 0, 0, 1, 0, 0], font: '', fs: 0, tc: 0, tw: 0, th: 1, tl: 0, ts: 0, tr: 0, lw: '1 w', cs: '', col: '0 G' };
+  const td = (a, b) => { tlm = mulM(tlm, [1, 0, 0, 1, a, b]); x = 0; };
+  for (const o of ops) {
+    const A = o.args, n = k => (A[k] && A[k].v) || 0, raw = () => s.slice(o.a, o.b); let str = null, pre = '';
+    switch (o.op) {
+      case 'q': stack.push({ ...g }); break;
+      case 'Q': if (stack.length) g = stack.pop(); break;
+      case 'cm': g.ctm = mulM(g.ctm, [0, 1, 2, 3, 4, 5].map(n)); break;
+      case 'BT': tlm = [1, 0, 0, 1, 0, 0]; x = 0; break;
+      case 'Tf': g.font = raw(); g.fs = n(1); break;
+      case 'Tc': g.tc = n(0); break; case 'Tw': g.tw = n(0); break; case 'Tz': g.th = n(0) / 100; break;
+      case 'TL': g.tl = n(0); break; case 'Ts': g.ts = n(0); break; case 'Tr': g.tr = n(0); break;
+      case 'w': g.lw = raw(); break; case 'G': case 'RG': case 'K': g.col = raw(); break;
+      case 'CS': g.cs = raw(); g.col = g.cs; break; case 'SC': case 'SCN': g.col = g.cs + ' ' + raw(); break;
+      case 'gs': { const e = A[0] && A[0].n && sub('ExtGState', A[0].n); if (e) { if (e.has(PDFName.of('Font'))) g.font = ''; const w = e.lookup(PDFName.of('LW')); if (w && w.asNumber) g.lw = csNum(w.asNumber()) + ' w'; } break; }
+      case 'Td': td(n(0), n(1)); break; case 'TD': g.tl = -n(1); td(n(0), n(1)); break;
+      case 'Tm': tlm = [0, 1, 2, 3, 4, 5].map(n); x = 0; break; case 'T*': td(0, -g.tl); break;
+      case 'BMC': case 'BDC': mc.push(o); break; case 'EMC': mc.pop(); break;
+      case 'Tj': str = A.slice(0, 1); break; case 'TJ': str = A[0] && A[0].r; break;
+      case "'": td(0, -g.tl); pre = 'T* '; str = A.slice(0, 1); break;
+      case '"': g.tw = n(0); g.tc = n(1); td(0, -g.tl); pre = `${csNum(g.tw)} Tw ${csNum(g.tc)} Tc T* `; str = A.slice(2, 3); break;
+    }
+    if (!str) continue;
+    const r = R[shows.length], sh = { ...g, o, pre, tlm, x0: x, pen: [], mc: [...mc], wd: 0 }; shows.push(sh);
+    if (!r) continue;
+    const bytes = str.map(v => v.s || '').join(''), N = r.c.length, B = k => bytes.charCodeAt(k);
+    if (!N && !bytes) sh.wd = 1;
+    else if (bytes.length === N && r.c.every((c, k) => c === B(k))) sh.wd = 1;
+    else if (bytes.length === 2 * N && r.c.every((c, k) => c === (B(2 * k) << 8 | B(2 * k + 1)))) sh.wd = 2;
+    if (!sh.wd) { sh.bad = 1; continue; }
+    let k = 0;
+    for (const v of str) {
+      if (v.v !== undefined) { x -= v.v / 1000 * g.fs * g.th; continue; }
+      for (let j = 0; j < (v.s || '').length; j += sh.wd, k++) { sh.pen.push(x); x += (r.w[k] * g.fs + g.tc + (r.s[k] ? g.tw : 0)) * g.th; }
+    }
+    sh.x1 = x; sh.f = r.f;
+    const M = mulM(g.ctm, tlm); sh.M = M; sh.hu = Math.hypot(M[0], M[1]); sh.vu = Math.abs(M[0] * M[3] - M[1] * M[2]) / sh.hu;
+  }
+  return shows;
+}
+function csOpen(page, R) {
+  const { PDFName, PDFArray, PDFRawStream, decodePDFRawStream } = PDFLib, c = page.node.lookup(PDFName.of('Contents')), own = page.node.get(PDFName.of('Contents'));
+  const list = c instanceof PDFArray ? c.asArray() : [own], refs = c instanceof PDFArray ? [own, ...list] : list; let s = '';
+  for (const r of list) {
+    const q = page.doc.context.lookup(r); if (!(q instanceof PDFRawStream)) throw new Back('스트림을 풀 수 없음');
+    let b; try { b = decodePDFRawStream(q).decode(); } catch { throw new Back('스트림을 풀 수 없음'); }
+    for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); s += '\n';
+  }
+  const shows = csShows(s, csParse(s), R, page.node.Resources());
+  if (shows.length !== R.length) throw new Back(`글자 연산자 개수가 다름`);
+  return { s, shows, refs: refs.filter(r => r instanceof PDFLib.PDFRef), seq: new Map(), res: page.node.Resources() };
+}
+// 고친 줄 하나를 계획한다. 확인이 모두 끝난 뒤에만 C.seq를 바꾼다
+async function csPlan(out, page, C, a, map, getFont, cache) {
+  const rec = SRC.get(a.src), T = rec.toks, P = srcPaint(a), L = srcLayout(rec, a.text), iv = T.some(t => t.iv), redo = P.all || iv;
+  const used = new Map(); for (const g of L.glyphs) if (g.ti !== undefined) used.set(g.ti, g);
+  const real = t => !t.s && !t.v, refs = t => [t.o, ...(t.drs || [])], dead = [], ins = redo ? [] : L.glyphs.filter(g => g.ti === undefined);
+  const check = t => {
+    if (!t.o) throw new Back('폼 XObject 안의 글자');
+    refs(t).forEach((r, j) => {
+      const sh = r && C.shows[r[0]]; if (!sh || sh.bad) throw new Back('글자 코드가 다름');
+      if (!sh.font || !sh.fs || !sh.th || !(sh.hu > 0) || sh.tr > 3) throw new Back('글자 상태를 확신할 수 없음');
+      const d = j ? t.dup[j - 1] : [0, 0], e = map(...P.turn(t.x + d[0], t.b + d[1])), e1 = map(...P.turn(t.x + d[0] + 1, t.b + d[1])), M = mulM(sh.M, [1, 0, 0, 1, sh.pen[r[1]], sh.ts]);
+      if (Math.hypot(M[4] - e[0], M[5] - e[1]) > 0.05) throw new Back('글자 자리가 다름');
+      if (Math.sign(sh.fs * sh.th) * ((e1[0] - e[0]) * M[0] + (e1[1] - e[1]) * M[1]) / sh.hu < 0.99) throw new Back('글자 방향이 다름');
+      for (const m of sh.mc) { const v = m.args[1], q = v && v.n && C.res.lookup(PDFLib.PDFName.of('Properties')), z = q && q.lookup(PDFLib.PDFName.of(v.n.slice(1))); if (z && z.has && z.has(PDFLib.PDFName.of('ActualText'))) throw new Back('ActualText 묶음'); }
+    });
+  };
+  T.forEach((t, i) => { if (!real(t)) return; const g = used.get(i); if (P.all || !g || (iv && !g.still)) dead.push(t); });
+  dead.forEach(check); if (!redo) { for (const g of used.values()) if (real(T[g.ti])) check(T[g.ti]); ins.forEach(g => check(g.st)); }
+  const spec = new Map(), late = redo ? null : new Set(), why = new Set();
+  for (const g of ins) {
+    const F = PFONT.get(g.st.f), sh = C.shows[g.st.o[0]];
+    if (isSp(g)) { const c = spCode(F); if (c !== undefined && c < 256 ** sh.wd) spec.set(g, { same: 1, hex: c.toString(16).padStart(sh.wd * 2, '0') }); continue; }
+    if (sh.tr === 3) { late.add(g); why.add('숨은 글자 줄'); continue; }
+    if (g.f === g.st.f && g.c < 256 ** sh.wd) spec.set(g, { same: 1, hex: g.c.toString(16).padStart(sh.wd * 2, '0') });
+    else { const G = g.f && PFONT.get(g.f), f = g.f ? findPdfFont(out, page, g, cache) : await krFont(out, page, g, getFont, cache); if (f) spec.set(g, { ...f, em: G && G.isType3Font ? G.fontMatrix[3] * 1000 : 1 }); else { late.add(g); why.add('쓸 글꼴 없음'); } }
+  }
+  // 옮긴 글자·새 글자가 나중에 칠하는 면 밑이거나 자르기 영역 밖이면 그 글자만 빼서 맨 위에 그린다
+  if (!redo) for (const g of L.glyphs) {
+    if (g.still || g.v || isSp(g) || late.has(g)) continue;
+    const n = (g.ti === undefined ? g.st : T[g.ti]).o[0], k = inkBox(g), cl = rec.ops[n].cl;
+    const cov = rec.over.some(r => r.n > n && r.x0 < k.x1 && r.x1 > k.x0 && r.y0 < k.y1 && r.y1 > k.y0), cut = cl && (k.x0 < cl[0] - 0.3 || k.y0 < cl[1] - 0.3 || k.x1 > cl[2] + 0.3 || k.y1 > cl[3] + 0.3);
+    if (cov || cut) { why.add(cov ? '나중에 칠한 면 밑' : '자르기 영역 밖'); late.add(g); if (g.ti !== undefined) dead.push(T[g.ti]); }
+  }
+  // ---- 여기부터 바꾼다
+  const seq = n => { if (!C.seq.has(n)) C.seq.set(n, C.shows[n].pen.map((x, k) => ({ k, x, n }))); return C.seq.get(n); };
+  const ent = r => seq(r[0]).find(e => e.k === r[1]), mark = n => { C.shows[n].hit = 1; };
+  for (const t of dead) for (const r of refs(t)) { ent(r).dead = 1; mark(r[0]); }
+  if (!redo) for (let j = 0, J = Math.max(...T.map(t => (t.o ? refs(t).length : 0))); j < J; j++) {
+    let at = null, tk = null;
+    for (const g of L.glyphs) {
+      if (g.ti !== undefined) {
+        const t = T[g.ti], r = refs(t)[j]; if (!r) continue;
+        const e = ent(r), sh = C.shows[r[0]]; at = e; tk = t;
+        if (!g.still) { e.x = sh.pen[r[1]] + (g.x - t.x) / sh.hu * Math.sign(sh.fs * sh.th); e.up = (t.b - g.b) / sh.vu; e.q = g.sx / t.sx; mark(r[0]); }
+        continue;
+      }
+      const z = spec.get(g); if (!z) continue;
+      const near = at && ['f', 'h', 'sx', 'col', 'bd'].every(k => tk[k] === g.st[k]), t = near ? tk : g.st, r = refs(t)[j]; if (!r) continue;
+      const sh = C.shows[r[0]], e = { n: r[0], z, g, x: sh.pen[r[1]] + (g.x - t.x) / sh.hu * Math.sign(sh.fs * sh.th), up: (t.b - g.b) / sh.vu, q: g.sx / t.sx }, q = seq(r[0]);
+      const i = near ? q.indexOf(at) + 1 : Math.max(q.findIndex(v => v.k === r[1]), at && at.n === r[0] ? q.indexOf(at) + 1 : 0);
+      q.splice(i, 0, e); mark(r[0]); at = e; tk = t;
+    }
+  }
+  why.forEach(k => { srcStat.why[k] = (srcStat.why[k] || 0) + 1; });
+  return { cover: iv, late, redo };
+}
+// 고친 글자 연산자 하나를 다시 쓴다. 끝나는 자리와 상태를 원래와 같게 돌려놓아 뒤따르는 글자는 움직이지 않는다
+function csEmit(s, sh, seq) {
+  const src = sh.o.op === 'TJ' ? sh.o.args[0].r : [sh.o.args[sh.o.op === '"' ? 2 : 0]], all = src.map(v => v.s || '').join(''), hx = k => { let r = ''; for (let j = 0; j < sh.wd; j++) r += all.charCodeAt(k * sh.wd + j).toString(16).padStart(2, '0'); return r; };
+  let out = sh.pre, tj = [], buf = '', x = sh.x0, lost = false, st = { font: sh.font, fs: sh.fs, th: sh.th, ts: sh.ts, bd: '' };
+  const cut = () => { if (buf) tj.push(`<${buf}>`); buf = ''; }, flush = () => { cut(); if (tj.length) out += `[${tj.join('')}] TJ `; tj = []; };
+  const set = n => {
+    if (n.font !== st.font) { flush(); out += n.font + ' '; } if (Math.abs(n.th - st.th) > 1e-6) { flush(); out += csNum(n.th * 100) + ' Tz '; }
+    if (Math.abs(n.ts - st.ts) > 1e-6) { flush(); out += csNum(n.ts) + ' Ts '; } if (n.bd !== st.bd) { flush(); out += n.bd ? n.bd : `${sh.tr} Tr ${sh.lw} ${sh.col} `; } st = n;
+  };
+  const to = v => {
+    if (lost) { flush(); out += sh.tlm.map(csNum).join(' ') + ' Tm '; x = 0; lost = false; }
+    const d = (v - x) * 1000 / (st.fs * st.th); if (Math.abs(d) > 0.02) { cut(); const w = +(-d).toFixed(3); tj.push(csNum(w)); x -= w / 1000 * st.fs * st.th; }
+  };
+  for (const e of seq) {
+    if (e.dead) continue;
+    const ts = sh.ts + (e.up && Math.abs(e.up * sh.vu) > 0.02 ? e.up : 0), th = e.q && Math.abs(e.q - 1) > 1e-4 ? sh.th * e.q : sh.th;
+    if (!e.z || e.z.same) set({ font: sh.font, fs: sh.fs, th, ts, bd: '' });
+    else {
+      const g = e.g, fs = g.h / e.z.em / sh.vu * Math.sign(sh.fs), c = hexRgb(g.col);
+      set({ font: `${e.z.key} ${csNum(fs)} Tf`, fs, th: g.h * g.sx / (Math.abs(fs) * e.z.em * sh.hu) * Math.sign(sh.th), ts, bd: g.bd && !sh.tr ? `2 Tr ${csNum(g.bd / Math.hypot(sh.ctm[0], sh.ctm[1]))} w ${[c.red, c.green, c.blue].map(csNum).join(' ')} RG ` : '' });
+    }
+    to(e.x);
+    if (e.z) { buf += e.z.hex; lost = true; } else { const r = sh.r; buf += hx(e.k); x += (r.w[e.k] * sh.fs + sh.tc + (r.s[e.k] ? sh.tw : 0)) * st.th; }
+  }
+  set({ font: sh.font, fs: sh.fs, th: sh.th, ts: sh.ts, bd: '' }); to(sh.x1); flush();
+  return ` ${out.trim()} `; // 원본은 연산자가 빈칸 없이 붙어 있을 수 있다
+}
+// 쪽의 고친 줄 모두. 돌려주는 값: 글자 상자 -> 덧그릴 것(없으면 옛 방식으로 저장)
+async function rewriteSrc(out, page, p, map, getFont, cache) {
+  const done = new Map(), list = page.flat ? [] : p.annots.filter(a => a.src); let C = null, err = null;
+  if (!list.length) return done;
+  try { C = csOpen(page, SRC.get(list[0].src).ops); } catch (e) { err = e; }
+  const back = e => { if (!(e instanceof Back)) console.warn('스트림 고치기:', e); srcStat.back.push(e instanceof Back ? e.message : '오류 ' + e.message); };
+  const seen = new Set();
+  for (const a of list) {
+    if (err) { back(err); continue; }
+    try {
+      const ks = SRC.get(a.src).toks.filter(t => t.o).map(t => t.o.join()); if (ks.some(k => seen.has(k))) throw new Back('이미 고친 글자와 겹침');
+      const r = await csPlan(out, page, C, a, map, getFont, cache); ks.forEach(k => seen.add(k)); done.set(a, r); srcStat[r.redo ? 'redraw' : r.late.size ? 'late' : 'inplace']++;
+    } catch (e) { back(e); }
+  }
+  if (!done.size) return done;
+  try {
+    const R = SRC.get(list[0].src).ops, ed = []; C.shows.forEach((sh, n) => { if (sh.hit) { sh.r = R[n]; ed.push([sh.o.a, sh.o.b, csEmit(C.s, sh, C.seq.get(n))]); for (const m of sh.mc) if (!m.cut && m.args[1] && m.args[1].d) { m.cut = 1; const v = m.args[1], t = C.s.slice(v.a, v.b), i = v.d.findIndex(q => q.n === '/ActualText'); if (i >= 0) ed.push([v.d[i].a, v.d[i + 1].b, '']); } } });
+    let s = '', at = 0; for (const [x0, x1, t] of ed.sort((x, y) => x[0] - y[0])) { s += C.s.slice(at, x0) + t; at = x1; } s += C.s.slice(at);
+    const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+    // 이 쪽만의 새 스트림을 달고, 다른 쪽이 쓰지 않는 옛 스트림은 파일에서 뺀다
+    const N = PDFLib.PDFName.of('Contents'); page.node.set(N, out.context.obj([out.context.register(out.context.flateStream(b))])); // pdf-lib가 덧붙일 수 있게 배열로
+    const keep = new Set(); for (const q of out.getPages()) { const r = q.node.get(N), v = q.node.lookup(N); keep.add(r); if (v instanceof PDFLib.PDFArray) v.asArray().forEach(z => keep.add(z)); }
+    for (const r of C.refs) if (!keep.has(r)) out.context.delete(r);
+  } catch (e) { console.warn('스트림 고치기:', e); srcStat.inplace = srcStat.late = srcStat.redraw = 0; done.clear(); for (const a of list) srcStat.back.push('오류 ' + e.message); }
+  return done;
+}
+// 원본 글꼴의 빈칸 코드 (없으면 간격만 띄운다)
+function spCode(F) {
+  if (!F || F.isType3Font) return undefined;
+  if (F.spc === undefined) { F.spc = null; const tu = (F.toUnicode && F.toUnicode._map) || {}; for (const c in tu) { const u = typeof tu[c] === 'number' ? String.fromCodePoint(tu[c]) : tu[c]; if (u === ' ') { F.spc = +c; break; } } }
+  return F.spc === null ? undefined : F.spc;
+}
+
 let srcTipShown = false, srcNoticeShown = false;
 function noticeSrcLimit() {
   if (srcNoticeShown) return; srcNoticeShown = true;
-  setTimeout(() => toast('알림: 고친 글자의 원래 글자는 덮개 아래에 남아, 저장한 PDF에서도 복사·검색될 수 있습니다. 주민번호·계좌 등 개인정보는 [마스킹]으로 가리고 저장할 때 [확인]을 눌러 완전히 지우세요. 원본을 보존하려면 [다른 이름으로 저장]으로 새 파일에 저장하세요.', 10000), 400);
+  setTimeout(() => toast('알림: 고친 글자는 저장할 때 새 글자로 바뀌지만, 문서 구조에 따라 원래 글자가 덮개 아래에 남아, 저장한 PDF에서도 복사·검색될 수 있습니다. 주민번호·계좌 등 개인정보는 [마스킹]으로 가리고 저장할 때 [확인]을 눌러 완전히 지우세요. 원본을 보존하려면 [다른 이름으로 저장]으로 새 파일에 저장하세요.', 10000), 400);
 }
 // ---------- PDF 원문 글자 선택 층 (복사용, 투명 글자) ----------
 const rawTextCache = new Map(), layerCache = new Map();
@@ -2725,6 +2987,7 @@ $('#spClose').onclick = () => { $('#q').value = ''; doSearch(''); };
 // ---------- export ----------
 async function buildPdf(list, raster = new Set(), prog = () => {}) {
   await FONT.ready; if (MJ.pr) await MJ.pr;
+  Object.assign(srcStat, { inplace: 0, late: 0, redraw: 0, back: [], why: {} });
   const out = await PDFDocument.create();
   out.registerFontkit(fontkit);
   let font = null;
@@ -2768,12 +3031,12 @@ async function buildPdf(list, raster = new Set(), prog = () => {}) {
   return out.save();
 }
 async function drawAnnots(out, page, p, map, angle, getFont, imgCache) {
+  const srcFonts = {}, srcDone = await rewriteSrc(out, page, p, map, getFont, srcFonts); // 감싸고 덧그리기 전에 원래 스트림을 고친다
   try {
     const st = out.context.register(out.context.contentStream([pushGraphicsState()]));
     const en = out.context.register(out.context.contentStream([popGraphicsState()]));
     page.node.wrapContentStreams(st, en);
   } catch (e) { console.warn(e); }
-  const srcFonts = {};
   const rectOf = (x, y, w, h) => { const [ax, ay] = map(x, y), [bx, by] = map(x + w, y + h); return { x: Math.min(ax, bx), y: Math.min(ay, by), width: Math.abs(bx - ax), height: Math.abs(by - ay) }; };
   for (const a of p.annots) {
     if (a.type === 'rect') {
@@ -2783,7 +3046,7 @@ async function drawAnnots(out, page, p, map, angle, getFont, imgCache) {
       if (a.kind === 'circle') page.drawEllipse({ ...o, x: o.x + o.width / 2, y: o.y + o.height / 2, xScale: o.width / 2, yScale: o.height / 2 });
       else page.drawRectangle(o);
     } else if (a.src) {
-      if (!page.flat) await saveSrc(out, page, a, map, getFont, srcFonts);
+      if (!page.flat) { const r = srcDone.get(a); if (!r || r.redo || r.late.size) await saveSrc(out, page, a, map, getFont, srcFonts, r); }
     } else if (a.type === 'text') {
       if (!a.text) continue;
       const font = await getFont(); const col = hexRgb(a.color); const pad = a.pad || 0; const lr = lhOf(a); const lh = a.size * lr;
@@ -3282,7 +3545,7 @@ if ('launchQueue' in window) {
 if (!EMBED && !ANDROID && location.protocol === 'https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn(e));
 
 // ---------- 업데이트 ----------
-const APP_VERSION = '2026.12.24-1304';
+const APP_VERSION = '2026.12.24-1432';
 $('#stVer').textContent = 'v' + APP_VERSION + ' · 업데이트 확인';
 $('#verNow').textContent = 'v' + APP_VERSION;
 let lastUpdCheck = 0, updDismissed = '';
